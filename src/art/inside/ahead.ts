@@ -1,3 +1,4 @@
+import { seenFrom } from "@/art/scenery/places";
 import { printNext } from "@/art/scenery/prints";
 import type { Game } from "@/game/game";
 import { FACES, roomPlan } from "@/game/inside/faces";
@@ -13,9 +14,11 @@ export function lookAhead(g: Game): void {
   }
   const { plan } = g.inside.room ?? {};
   if (plan?.id !== "bottom") {
-    // On, before back; and if there is only the one place left to go, it is the bottom.
+    // Round the back of where you are, if that is somewhere else. Then on, before back; and if there is only the one place left to go, it is the bottom.
     const on = Object.values(plan?.exits ?? {}).map((to) => roomPlan(to).theme);
-    printNext([...new Set([...on.reverse(), INSIDE.bottom])].filter((th) => th !== plan?.theme).slice(0, 2));
+    printNext(
+      [...new Set([seenFrom(g.backdrop.theme, "back"), ...on.reverse(), INSIDE.bottom])].filter((th) => th !== plan?.theme).slice(0, 2)
+    );
     return;
   }
   const open = FACES.filter((f) => progress.opens(f.rooms[0].id) && !progress.has(f.id));

@@ -29,6 +29,8 @@ export interface Thing {
   side: Where;
   /** Drawn behind the card, and not over it: what holds something up, and not the thing itself. */
   readonly behind?: true;
+  /** Still here when the fight in this room is over, because it is part of the room. */
+  readonly built?: true;
   /** What of it can be stood on. It moves these itself, with `carry`. */
   readonly leaves?: Leaf[];
   /** A tick of it, `t` seconds after the room began. */

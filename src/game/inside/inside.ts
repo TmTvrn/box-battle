@@ -198,7 +198,7 @@ export class Inside {
 
   /** The fight is over: nothing in the room moves any more. */
   tidy(): void {
-    this.page.things = [];
+    this.page.things = this.page.things.filter((t) => t.built);
   }
 
   /** One of the faces is yours. */

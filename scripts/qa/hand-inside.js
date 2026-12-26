@@ -40,6 +40,17 @@ window.makeHand = (skill = 1) => {
     const u = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / long));
     return Math.hypot(x - ax - (bx - ax) * u, y - ay - (by - ay) * u);
   };
+  /** Wet ink, ink that is on its way through the page or out from under him, and ink all along the floor. */
+  const ink = (t) => {
+    if (t.kind === "spill" && t.deep > 0) return [{ side: "both", t: 1, shape: { kind: "box", x: 0, y: t.floor - 34, w: 1000, h: 40 } }];
+    if (t.kind !== "prints") return [];
+    return t.all.flatMap((m) => {
+      const shape = { kind: "box", x: m.x - m.w / 2, y: m.y, w: m.w, h: 44 };
+      const back = m.side === "front" ? "back" : "front";
+      const here = m.age < 0 ? t.seeping(m) : m.wet > 0 ? 1 : 0;
+      return [...(here ? [{ side: m.side, t: here, shape }] : []), ...(t.coming(m) ? [{ side: back, t: t.coming(m), shape }] : [])];
+    });
+  };
   const on = (w, s) => w === "both" || w === s;
 
   return () => {
@@ -56,7 +67,8 @@ window.makeHand = (skill = 1) => {
       edges: ["front", "back"].map((s) => (b.reeling ? [] : b.edges(s).map((q) => ({ ...q })))),
       reeling: b.reeling,
       steel: b.steel ?? 0,
-      things: page.things.filter((t) => t.touch).map((t) => ({ t, x: t.x, y: t.y, r: t.r ?? 30, side: t.side })),
+      things: page.things.filter((t) => t.touch && t.y !== undefined).map((t) => ({ t, x: t.x, y: t.y, r: t.r ?? 30, side: t.side })),
+      ink: page.things.flatMap(ink),
     });
     if (seen.length > LATE + 1) seen.shift();
     const now = seen[0];
@@ -64,7 +76,7 @@ window.makeHand = (skill = 1) => {
     const mine = page.side === "back" ? 1 : 0;
     const danger = (x, y, side) => {
       let worst = 0;
-      for (const o of now.omens) if (on(o.side, side)) worst = Math.max(worst, into(o.shape, x, y) * (0.5 + o.t));
+      for (const o of [...now.omens, ...now.ink]) if (on(o.side, side)) worst = Math.max(worst, into(o.shape, x, y) * (0.5 + o.t));
       for (const q of now.edges[side === "back" ? 1 : 0]) {
         const d = from([q.x, q.y], [q.x2 ?? q.x, q.y2 ?? q.y], x, y);
         worst = Math.max(worst, (q.r + 60 - d) * 2);
