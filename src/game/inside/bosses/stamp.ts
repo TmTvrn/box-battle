@@ -37,6 +37,8 @@ const SORTS = 215;
 const SEEPS = 0.5;
 /** How many times he can be hit, sitting down, before he has had enough of it and gets up. */
 const PATIENCE = 4;
+/** And how many times anybody bounces on his head, without coming down off it, before he does something about that. */
+const RIDDEN = 4;
 
 /** All along the floor, as deep as the ink will be. */
 const FLOODED = { kind: "box", x: L, y: FLOOR_Y - SPILL_H, w: R - L, h: SPILL_H } as const;
@@ -51,7 +53,7 @@ export class Stamp extends Boss<StampPose> {
   readonly id = "stamp";
   readonly name = "THE STAMP";
   readonly bars = 3;
-  readonly each = 22;
+  readonly each = 26;
   readonly pose: StampPose = { ...FIGURE, pressed: 0, inked: 1, sharp: 0 };
   private floor: Belt[] = [];
   private prints!: Prints;
@@ -70,6 +72,8 @@ export class Stamp extends Boss<StampPose> {
   private had = new Set<string>();
   /** He is sitting on something he hasn't let go of yet, on this side or on both. */
   private under: Omen["side"] | null = null;
+  /** Bounces on his head since you last had your feet on anything. */
+  private ridden = 0;
 
   body(side: Side): Part[] {
     if (!on(this.pose.side, side)) return [];
@@ -108,6 +112,7 @@ export class Stamp extends Boss<StampPose> {
     this.had.clear();
     this.under = null;
     this.both = false;
+    this.ridden = 0;
   }
 
   /** He lands, and there is something on his floor. He goes to have a look at it, and it hasn't got a stamp on. */
@@ -157,6 +162,7 @@ export class Stamp extends Boss<StampPose> {
         this.last = next.name;
         this.had.add(next.name);
         yield* next.call(this);
+        if (this.ridden >= RIDDEN) yield* this.unseat();
         this.done++;
         this.pose.inked = Math.max(0, 1 - this.done / 3);
       }
@@ -192,6 +198,41 @@ export class Stamp extends Boss<StampPose> {
       this.under = this.pose.side;
       yield* this.sit(i < times - 1 ? 0.35 : this.stage ? 1.15 : 1.4);
     }
+    yield* this.up();
+  }
+
+  /** Nobody sits on an official. Out from under you, a good look at you coming down, and then he is on top. */
+  private *unseat(): Script {
+    const { player: p, inside } = this.g;
+    const { pose } = this;
+    this.ridden = 0;
+    const way = this.x > 500 ? -1 : 1;
+    this.squash(1.2, 0.76);
+    audio.inside.knock(this.x);
+    yield* this.rest(0.1);
+    this.squash(0.82, 1.22);
+    audio.player.jump(true);
+    const from = this.x;
+    yield* over(0.24 / this.tempo, (u) => {
+      this.x = from + way * 300 * smooth(u);
+      this.y += (SITS - ABOVE - this.y) * 0.2;
+      pose.tilt = way * 0.3 * Math.sin(u * Math.PI);
+    });
+    // Not until you are well on your way.
+    for (let t = 0; t < 0.7 && p.y < 480 && !p.ground; t += DT) yield;
+    const x = within(p.x);
+    const [x0, y0] = [this.x, this.y];
+    pose.side = inside.page.side;
+    pose.face = Math.sign(x - x0) || 1;
+    // Wherever you will be when you come down, if you leave it at that.
+    yield* this.toBeat([this.column(x, 200)], 0.75, pose.side, (u) => {
+      const k = smooth(Math.min(1, u * 1.8));
+      this.x = x0 + (x - x0) * k;
+      this.rear(u, y0 + (200 - y0) * Math.sin((k * Math.PI) / 2));
+    });
+    yield* this.down(SITS);
+    this.under = pose.side;
+    yield* this.sit(0.9);
     yield* this.up();
   }
 
@@ -354,9 +395,10 @@ export class Stamp extends Boss<StampPose> {
       yield* this.down(SITS);
       this.under = "both";
       yield* this.sit(i < 2 ? 0.4 : 0);
+      if (this.ridden >= RIDDEN) break;
     }
     this.turnTo = 0;
-    yield* this.sit(1.05);
+    if (this.ridden < RIDDEN) yield* this.sit(1.05);
     this.both = false;
     yield* this.up();
   }
@@ -659,8 +701,13 @@ export class Stamp extends Boss<StampPose> {
     page.refresh();
   }
 
+  protected flinch(_ox: number, oy: number): void {
+    if (oy > 0.5) this.ridden++;
+  }
+
   protected hold(dt: number): void {
     const { pose, g } = this;
+    if (g.player.ground) this.ridden = 0;
     pose.pressed += (this.pressTo - pose.pressed) * (1 - Math.exp(-(this.pressTo ? 26 : 13) * dt));
     // The points only come out when he means it, and go in again as soon as he is down.
     const sharp = this.coming ? 1 : Math.max(0, Math.min(1, (pose.wind - 0.45) * 3));
