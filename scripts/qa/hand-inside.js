@@ -235,3 +235,25 @@ window.makeStayer = (skill) => {
   const hand = window.makeHand(skill);
   return () => hand().filter((k) => k !== "dash");
 };
+
+/** Somebody who only walks up to them and swings; and somebody who does that and presses everything else as well. */
+window.makeWalker = (how) => {
+  const { game: g } = window.__BOX__;
+  let n = 0;
+  return () => {
+    n++;
+    const { player: p, inside } = g;
+    const { boss: b, page } = inside;
+    if (!b) return [];
+    const [it] = b.body(page.side);
+    const x = it?.x ?? b.x;
+    const held = Math.abs(x - p.x) > 46 ? [x > p.x ? "right" : "left"] : [];
+    if (n % 16 < 3) held.push(x > p.x ? "right" : "left", "slash");
+    if (how === "mash") {
+      if (n % 34 < 12) held.push("jump");
+      if (n % 53 === 0) held.push("dash");
+      if (!p.ground && it && it.y > p.y + 50) held.push("down");
+    }
+    return held;
+  };
+};

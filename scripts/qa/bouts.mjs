@@ -6,6 +6,7 @@
  *   node scripts/qa/bouts.mjs --who punch --idle      (by somebody who stands in one place and swings, who ought to lose)
  *   node scripts/qa/bouts.mjs --who punch --flat      (by somebody who never goes through the page; against PUNCH, that ought not to do)
  *   node scripts/qa/bouts.mjs --who punch --perch     (by three people who won't come down: off his head, off the wall, and off a brad)
+ *   node scripts/qa/bouts.mjs --who punch --chase     (by somebody who only walks up to them and swings)
  *   node scripts/qa/bouts.mjs --who punch --stand     (each thing he does, by somebody who stands still for it, in fifteen places: it should
  *                                                      cost them one edge, wherever that is, and never two)
  */
@@ -26,6 +27,43 @@ const DOES = {
     ["right", 2],
     ["bites", 2, 3],
   ],
+  shears: [
+    ["round", 0],
+    ["thrown", 0],
+    ["afterYou", 1],
+    ["close", 1],
+    ["snip", 2],
+    ["along", 2],
+    ["stroll", 2],
+    ["snip", 3],
+    ["along", 3],
+    ["stroll", 3],
+    ["parted", 3],
+  ],
+  compass: [
+    ["circle", 0],
+    ["walk", 0],
+    ["whirl", 0],
+    ["circle", 1],
+    ["walk", 1],
+    ["whirl", 1],
+    ["dart", 1],
+    ["walk", 2],
+    ["dart", 2],
+    ["fans", 3],
+  ],
+  blot: [
+    ["moth", 0],
+    ["stag", 0],
+    ["moth", 1],
+    ["skull", 1],
+    ["moth", 2],
+    ["stag", 2],
+    ["skull", 2],
+    ["dogs", 2],
+    ["dogs", 3],
+    ["you", 3],
+  ],
 };
 
 /** One of those, and then nothing else, with nobody at the buttons. How many edges it costs, from left to right. */
@@ -37,7 +75,8 @@ const stand = ([den, does, stage, ...how]) => {
     for (let t = 0; t < 900 && g.scene !== "bout"; t++) step(1, [], false);
     const { boss: b } = g.inside;
     b.hp = b.hpWas = b.each * (b.bars - stage);
-    g.player.x = 70 + i * 61;
+    // From one bottom corner to the other.
+    g.player.x = 60 + (i * 880) / 14;
     b.instead(b[does](...how));
     b.mind = function* () {
       for (;;) yield;
@@ -55,7 +94,9 @@ try {
   const p0 = await page();
   if (process.argv.includes("--stand")) {
     const rows = [];
-    for (const [den, all] of Object.entries(DOES)) for (const it of all) rows.push(await p0.evaluate(stand, [den, ...it]));
+    const only = arg("who", null);
+    for (const [den, all] of Object.entries(DOES))
+      for (const it of !only || only === den ? all : []) rows.push(await p0.evaluate(stand, [den, ...it]));
     console.table(rows);
     await close();
     process.exit(rows.every((r) => r.ok) ? 0 : 1);
@@ -65,8 +106,17 @@ try {
   const idle = process.argv.includes("--idle");
   const flat = process.argv.includes("--flat");
   const perch = process.argv.includes("--perch");
-  const hands = idle ? [80, 300, 500, 920] : perch ? ["head", "wall", "brad"] : flat ? [0.5, 1, 2] : [0.25, 0.5, 1, 2];
-  const queue = dens.flatMap((den) => hands.map((skill) => ({ den, skill, idle, flat, perch })));
+  const chase = process.argv.includes("--chase");
+  const hands = chase
+    ? ["walk", "mash"]
+    : idle
+      ? [80, 300, 500, 920]
+      : perch
+        ? ["head", "wall", "brad"]
+        : flat
+          ? [0.5, 1, 2]
+          : [0.25, 0.5, 1, 2];
+  const queue = dens.flatMap((den) => hands.map((skill) => ({ den, skill, idle, flat, perch, chase })));
   const rows = [];
   await Promise.all(
     Array.from({ length: 3 }, async () => {
@@ -74,26 +124,28 @@ try {
         const p = await page();
         await p.addScriptTag({ path: path.join(here, "hand-inside.js") });
         rows.push(
-          await p.evaluate(({ den, skill, idle, flat, perch }) => {
+          await p.evaluate(({ den, skill, idle, flat, perch, chase }) => {
             const { game: g, step } = window.__BOX__;
             const out = [];
             for (let seed = 1; seed <= 4; seed++) {
               g.reseed(seed);
               g.debugInside(den);
-              const hand = idle
-                ? window.makeIdler(skill)
-                : perch
-                  ? window.makePercher(skill)
-                  : flat
-                    ? window.makeStayer(skill)
-                    : window.makeHand(skill);
+              const hand = chase
+                ? window.makeWalker(skill)
+                : idle
+                  ? window.makeIdler(skill)
+                  : perch
+                    ? window.makePercher(skill)
+                    : flat
+                      ? window.makeStayer(skill)
+                      : window.makeHand(skill);
 
               let ticks = 0;
               let lost = 0;
               let was = 4;
               for (
                 let i = 0;
-                i < 60 * (idle || perch ? 150 : flat ? 200 : 420) &&
+                i < 60 * (idle || perch || chase ? 150 : flat ? 200 : 420) &&
                 g.inside.boss &&
                 (g.scene === "bout" || g.scene === "turn" || g.scene === "dead");
                 i++
@@ -112,7 +164,7 @@ try {
             const mean = (k) => +(out.reduce((a, o) => a + o[k], 0) / out.length).toFixed(1);
             return {
               den,
-              [idle ? "stands at" : perch ? "perch" : "skill"]: skill,
+              [chase ? "walks" : idle ? "stands at" : perch ? "perch" : "skill"]: skill,
               won: `${out.filter((o) => o.won).length}/${out.length}`,
               seconds: mean("seconds"),
               falls: mean("falls"),
@@ -127,10 +179,10 @@ try {
   rows.sort(
     (a, b) =>
       dens.indexOf(a.den) - dens.indexOf(b.den) ||
-      hands.indexOf(a.skill ?? a.perch ?? a["stands at"]) - hands.indexOf(b.skill ?? b.perch ?? b["stands at"])
+      hands.indexOf(a.skill ?? a.perch ?? a.walks ?? a["stands at"]) - hands.indexOf(b.skill ?? b.perch ?? b.walks ?? b["stands at"])
   );
   console.table(rows);
-  failed = rows.some((r) => (idle || flat || perch ? r.won !== "0/4" : r.skill >= 1 && r.won !== "4/4"));
+  failed = rows.some((r) => (idle || flat || perch || chase ? r.won !== "0/4" : r.skill >= 1 && r.won !== "4/4"));
 } finally {
   await close();
 }
