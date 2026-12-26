@@ -40,6 +40,8 @@ export interface PressPlan {
   warn?: number;
   /** It leaves something behind. */
   prints?: boolean;
+  /** Pleated card all the way up from the head of it, so that nobody goes over the top. */
+  pleated?: boolean;
 }
 
 /** A press. It hangs there, it goes amber as far as it will come, and it stamps, on the beat. Under some of them there is something to stand on, afterwards. */
@@ -58,6 +60,7 @@ export class Press implements Thing {
   /** Seconds since it landed. */
   since = 9;
   private readonly head: Leaf;
+  private readonly pleats: Leaf | null;
   /** Beats that the band was ahead of this room when you came in, so that it all goes on the first of the bar. */
   private lead: number | null = null;
 
@@ -70,7 +73,9 @@ export class Press implements Thing {
     this.y = this.py = top;
     this.head = { ...slab("press", "here", true, x - w / 2, top - HEAD, w, HEAD), side, own: true };
     this.print = plan.prints ? new Print(x, plan.to, w - 8, side) : null;
-    this.leaves = [this.head, ...(this.print ? [this.print.leaf] : [])];
+    const up = { ...slab("pleats", "here", true, x - w / 2 + 6, plan.roof, w - 12, top - HEAD - plan.roof), side, own: true as const };
+    this.pleats = plan.pleated ? up : null;
+    this.leaves = [this.head, ...(this.pleats ? [this.pleats] : []), ...(this.print ? [this.print.leaf] : [])];
     this.put(0);
   }
 
@@ -103,7 +108,8 @@ export class Press implements Thing {
     // Up a little first.
     const back = this.warned ? 12 * Math.sin((Math.min(1, this.warned * 1.6) * Math.PI) / 2) : this.coming ? 12 * (1 - u) : 0;
     this.y = top + (to - top) * u - back;
-    const { head, print } = this;
+    const { head, print, pleats } = this;
+    if (pleats) pleats.h = Math.max(1, this.y - HEAD - this.plan.roof);
     [head.y, head.ty] = [this.y - HEAD, this.y - HEAD];
     if (!print) return;
     print.wet = Math.max(0, 1 - b / WET);

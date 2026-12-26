@@ -40,8 +40,8 @@ export interface Parcel {
   y: number;
   /** Which of them it is, so that no two are quite alike. */
   n: number;
-  /** Off its string, or off the end of the belt. */
-  falling: boolean;
+  /** Still on the line. */
+  hung: boolean;
   /** How far gone to pieces, 0 to 1. */
   broken: number;
 }
@@ -67,7 +67,7 @@ export class Parcels implements Thing {
       x: AWAY,
       y: 0,
       n: i,
-      falling: false,
+      hung: false,
       broken: 0,
     }));
     this.leaves = this.all.map((p) => p.leaf);
@@ -85,15 +85,16 @@ export class Parcels implements Thing {
   private put(p: Parcel, since: number): void {
     let { x, y } = this.plan;
     let left = since;
-    p.falling = false;
+    p.hung = this.plan.line !== undefined;
     for (const l of this.plan.legs) {
       const s = Math.min(left, lasts(l));
-      if ("drop" in l) y += (FALLS * s * s) / 2;
-      else x += (l.dx * s) / l.s;
+      if ("drop" in l) {
+        // Whatever comes after this, it isn't on a string.
+        if (s > 0) p.hung = false;
+        y += (FALLS * s * s) / 2;
+      } else x += (l.dx * s) / l.s;
       left -= s;
-      if (left > 0) continue;
-      p.falling = "drop" in l;
-      break;
+      if (left <= 0) break;
     }
     const gone = since >= this.life;
     p.broken = Math.min(1, Math.max(0, since - this.life) / BREAKS);

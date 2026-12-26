@@ -15,7 +15,7 @@ import { PLACES } from "./places";
 import { snap } from "./prints";
 import { drawSky } from "./sun";
 
-/** Where you are in the room, a little behind where you really are. */
+/** Where you are in the window, a little behind where you really are. */
 let leanX = 0;
 let leanY = 0;
 let last = 0;
@@ -24,8 +24,8 @@ export function viewpoint(g: Game, x: number, y: number, shakeX: number, shakeY:
   const { player: p, road, time } = g;
   const k = 1 - Math.exp(-4 * clamp(time - last));
   last = time;
-  leanX += ((road ? 0 : (p.x - 500) / 460) - leanX) * k;
-  leanY += ((road ? 0 : (p.y - 600) / 460) - leanY) * k;
+  leanX += ((road ? 0 : (p.x - x - 500) / 460) - leanX) * k;
+  leanY += ((road ? 0 : (p.y - y - 600) / 460) - leanY) * k;
   const long = road ? road.plan.long * (road.plan.dx + road.plan.dy) : 0;
   return {
     x,

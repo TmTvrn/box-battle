@@ -181,7 +181,7 @@ draws<Parcels>("parcels", (all, { ctx, th, here }) => {
   }
   for (const p of all.all) {
     if (p.broken >= 1 || p.x < b.x0 - 200) continue;
-    if (line !== undefined && !p.falling && !p.broken) {
+    if (line !== undefined && p.hung) {
       // Two strings, up to a hook that runs along the line.
       const cx = p.x + w / 2;
       ctx.strokeStyle = css(mix(INK, th.slab, here ? 0.1 : 0.5), here ? 1 : 0.5);
@@ -396,6 +396,25 @@ function teeth(ctx: Ctx, w: number, y: number, out: number): void {
   ctx.closePath();
 }
 
+/** Card folded to and fro, that opens out as the press comes down. However long it is there is the same number of folds in it. */
+function pleats(ctx: Ctx, x: number, y: number, h: number, w: number, color: RGB): void {
+  const n = 7;
+  ctx.fillStyle = SHADE;
+  ctx.fillRect(x - w / 2 + 9, y, w, h + 10);
+  for (let i = 0; i < n * 2; i++) {
+    const [a, b] = [y + (i * h) / (n * 2), y + ((i + 1) * h) / (n * 2)];
+    const [u, v] = i % 2 ? [w / 2, w / 2 - 7] : [w / 2 - 7, w / 2];
+    ctx.beginPath();
+    ctx.moveTo(x - u, a);
+    ctx.lineTo(x + u, a);
+    ctx.lineTo(x + v, b);
+    ctx.lineTo(x - v, b);
+    ctx.closePath();
+    // The light is above it, so every other face of it is in the dark.
+    ink(ctx, mix(color, INK, i % 2 ? 0.3 : 0.05), 0.34);
+  }
+}
+
 draws<Press>("press", (p, { ctx, th, alpha, here, time }) => {
   const { x, w, to, top, roof } = p.plan;
   const y = lerp(p.py, p.y, alpha);
@@ -416,13 +435,15 @@ draws<Press>("press", (p, { ctx, th, alpha, here, time }) => {
   ctx.save();
   if (!here) {
     ctx.translate(x, y);
-    cutline(ctx, () => (ctx.rect(-shaft / 2, roof - y, shaft, y - roof - HEAD), block()), th);
+    const wide = p.plan.pleated ? w - 12 : shaft;
+    cutline(ctx, () => (ctx.rect(-wide / 2, roof - y, wide, y - roof - HEAD), block()), th);
     ctx.restore();
     return;
   }
+  if (p.plan.pleated) pleats(ctx, x, roof, y - HEAD - roof, w - 12, mix(th.slab, BONE, 0.42));
   // The post it is on, and a collar where that comes out.
   ctx.fillStyle = SHADE;
-  ctx.fillRect(x - shaft / 2 + 9, roof, shaft, y - HEAD - roof + 14);
+  if (!p.plan.pleated) ctx.fillRect(x - shaft / 2 + 9, roof, shaft, y - HEAD - roof + 14);
   ctx.beginPath();
   cut(ctx, box(x - shaft / 2, roof - 2, shaft, y - HEAD - roof + 6), 0.6, x);
   ink(ctx, mix(WOOD, th.slab, 0.3), 0.5);
