@@ -40,15 +40,22 @@ export function shafts(ctx: Ctx, g: Game, th: Theme): void {
   ctx.restore();
 }
 
+/** Where each of them starts from, across and down, as a share of the way. */
+const speck = (a: number, b: number) => (_: unknown, i: number) =>
+  [Math.abs(Math.sin(i * 12.9 + a) * 9973) % 1, Math.abs(Math.sin(i * 78.2 + b) * 6151) % 1] as const;
+const NEAR = Array.from({ length: 9 }, speck(4, 9));
+const FAR_OFF = Array.from({ length: 30 }, speck(1, 2));
+
 /** Dust, near and far. The near ones are out of focus and go by faster. */
 export function motes(ctx: Ctx, g: Game, v: Viewpoint, front: boolean): void {
   const { theme: th } = g.backdrop;
   const wrap = (o: number) => (((o % 1080) + 1080) % 1080) - 40;
   const color = isDay(th) ? mix(th.slab, BONE, 0.3) : mix(th.haze, BONE, 0.5);
-  const n = front ? 9 : 30;
-  for (let i = 0; i < n; i++) {
-    const a = Math.abs(Math.sin(i * 12.9 + (front ? 4 : 1)) * 9973) % 1;
-    const b = Math.abs(Math.sin(i * 78.2 + (front ? 9 : 2)) * 6151) % 1;
+  const all = front ? NEAR : FAR_OFF;
+  const was = ctx.globalAlpha;
+  ctx.fillStyle = css(color);
+  for (let i = 0; i < all.length; i++) {
+    const [a, b] = all[i];
     const p = front ? 1.2 + a * 0.35 : 0.35 + b * 0.5;
     const x = wrap(a * 1080 + g.time * (6 + b * 12) + wander(g.time * 0.23 + i * 7) * 34 - (v.x + v.pastX) * p);
     const y = wrap(b * 1080 - g.time * (5 + a * 9) + wander(g.time * 0.19 + i * 5) * 26 - (v.y + v.pastY) * p);
@@ -56,9 +63,10 @@ export function motes(ctx: Ctx, g: Game, v: Viewpoint, front: boolean): void {
     const alpha = front ? 0.13 : 0.24 + 0.24 * Math.sin(g.time * 1.3 + i);
     if (front) halo(ctx, x, y, s, color, alpha);
     else {
-      ctx.fillStyle = css(color, Math.max(0.03, alpha));
+      ctx.globalAlpha = was * Math.max(0.03, alpha);
       disc(ctx, x, y, s);
       ctx.fill();
     }
   }
+  ctx.globalAlpha = was;
 }

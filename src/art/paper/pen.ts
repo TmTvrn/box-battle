@@ -8,12 +8,23 @@ export type Ctx = CanvasRenderingContext2D;
 /** A place: across, and down. */
 export type Pt = readonly [number, number];
 
-/** A canvas of its own, that nobody sees, and the pen for it. */
-export function newCanvas(w: number, h: number): [HTMLCanvasElement, Ctx] {
+/** A canvas of its own, that nobody sees, and the pen for it. `solid` if all of it will be covered: laying that down is a plain copy. */
+export function newCanvas(w: number, h: number, solid = false): [HTMLCanvasElement, Ctx] {
+  if (typeof document === "undefined") return offPage(w, h);
   const c = document.createElement("canvas");
   c.width = Math.max(1, Math.round(w));
   c.height = Math.max(1, Math.round(h));
-  return [c, c.getContext("2d") as Ctx];
+  return [c, c.getContext("2d", { alpha: !solid }) as Ctx];
+}
+
+/**
+ * The same, for whoever is printing where there is no page (see scenery/press.ts). It is asked for as one that is going to be read,
+ * so that it is painted there and then, and not by whatever is also painting the game.
+ */
+function offPage(w: number, h: number): [HTMLCanvasElement, Ctx] {
+  const c = new OffscreenCanvas(Math.max(1, Math.round(w)), Math.max(1, Math.round(h)));
+  const q = c.getContext("2d", { willReadFrequently: true });
+  return [c, q] as unknown as [HTMLCanvasElement, Ctx];
 }
 
 /** Begins a path: `n` even sides round (0, 0). */

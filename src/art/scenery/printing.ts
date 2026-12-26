@@ -25,7 +25,7 @@ export const BLEED = 30;
 
 /** Rings of card round the sun, each a little darker than the last, and worked over with a gouge. */
 export function printSky(th: Theme, scale: number): HTMLCanvasElement {
-  const [c, q] = newCanvas(SIZE * scale, SIZE * scale);
+  const [c, q] = newCanvas(SIZE * scale, SIZE * scale, true);
   q.scale(scale, scale);
   const r = rng(41);
   const { sky } = PLACES.get(th)!;

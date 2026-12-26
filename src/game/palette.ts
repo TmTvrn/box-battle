@@ -12,8 +12,29 @@ export const hex = (h: string): RGB => [parseInt(h.slice(1, 3), 16), parseInt(h.
 
 export const mix = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
-export const css = (c: RGB, a = 1): string =>
-  a >= 1 ? `rgb(${c[0] | 0} ${c[1] | 0} ${c[2] | 0})` : `rgb(${c[0] | 0} ${c[1] | 0} ${c[2] | 0} / ${a.toFixed(3)})`;
+/** The last few thousand that were asked for. The same ones are wanted every frame, and writing one out is most of the work. */
+const KNOWN = 4096;
+const colors = new Int32Array(KNOWN).fill(-1);
+const alphas = new Int32Array(KNOWN);
+const written = new Array<string>(KNOWN).fill("");
+const channel = (v: number): number => (v > 255 ? 255 : v > 0 ? v | 0 : 0);
+
+/** As a browser wants it written, to a thousandth of its strength. */
+export function css(c: RGB, a = 1): string {
+  const r = channel(c[0]);
+  const g = channel(c[1]);
+  const b = channel(c[2]);
+  const color = (r << 16) | (g << 8) | b;
+  const alpha = a >= 1 ? 1000 : a > 0 ? Math.round(a * 1000) : 0;
+  // Each has one place it may be, and whatever was there before is forgotten.
+  const at = Math.imul(color ^ (alpha << 14), 0x9e3779b1) >>> 20;
+  if (colors[at] !== color || alphas[at] !== alpha) {
+    colors[at] = color;
+    alphas[at] = alpha;
+    written[at] = alpha === 1000 ? `rgb(${r} ${g} ${b})` : `rgb(${r} ${g} ${b} / ${alpha / 1000})`;
+  }
+  return written[at];
+}
 
 export const BONE = hex("#f4ead6");
 export const INK = hex("#191a28");
