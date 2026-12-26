@@ -16,7 +16,6 @@ import { progress } from "./progress";
 import { Room, type Exit } from "./room";
 import type { Side } from "./side";
 import { Stack } from "./stack";
-import { Offcut } from "./things/offcut";
 import { biteInside } from "./strike";
 import { wearing } from "./worn";
 
@@ -82,7 +81,7 @@ export class Inside {
     this.on = true;
     this.bout.clear();
     this.sung = this.slips = 0;
-    const room = (this.room = new Room(plan, g));
+    const room = (this.room = new Room(plan, g, from));
     this.page.open(room);
     g.arena.bells = [];
     g.arena.saws = [];
@@ -199,7 +198,7 @@ export class Inside {
 
   /** The fight is over: nothing in the room moves any more. */
   tidy(): void {
-    this.page.things = this.page.things.filter((t) => t.stays);
+    this.page.things = this.page.things.filter((t) => t.built);
   }
 
   /** One of the faces is yours. */
@@ -222,16 +221,17 @@ export class Inside {
     }
     page.update(DT, pace(page.t));
     this.boss?.update(DT);
+    // Before you move, or you would have been put out at the side of it already, into whatever is there.
+    const crushed = page.squeeze();
     p.update(DT);
     if (p.dashing && !p.dead) g.fx.ghosts.push({ x: p.x, y: p.y, sx: p.pose.sx, sy: p.pose.sy, life: 1 });
     if (!p.dashing) this.bites = false;
     else if (this.bites && scene !== "dead" && biteInside(g)) this.bites = false;
-    const crushed = page.squeeze();
     if (scene === "inside" || scene === "bout") {
       progress.spend(DT);
       if (this.stack.on) this.stack.time += DT;
       if (this.room!.plan.theme === INSIDE.seam) this.seam += DT;
-      if (crushed) p.hurt(p.x, p.y - 40);
+      if (crushed) this.flatten();
       this.contacts();
     }
     if (g.scene === "inside") this.look();
@@ -253,7 +253,8 @@ export class Inside {
       this.fallOut();
       return;
     }
-    const thorn = arena.pricks(p.x - 17, p.y - 17, p.x + 17, p.y + 17, 10);
+    // What is under the ink is blunt.
+    const thorn = arena.pricks(p.x - 17, p.y - 17, p.x + 17, Math.min(p.y + 17, page.wet(p.x)), 10);
     if (thorn) {
       const [x, y] = { u: [0, -1], d: [0, 1], l: [-1, 0], r: [1, 0] }[thorn.way];
       // Only what is coming at them. Brushing past on the way out is free.
@@ -265,6 +266,14 @@ export class Inside {
       const it = t.touch?.(b, page.side);
       if (it && p.hurt(it.x, it.y)) return;
     }
+  }
+
+  /** Something came down on you and there was nowhere to go. Neither luck nor a dash is any help with that. */
+  private flatten(): void {
+    const { player: p } = this.g;
+    p.dash.stop();
+    if (this.g.scene === "inside") p.invuln = 0;
+    p.hurt(p.x, p.y - 40);
   }
 
   /** Out of the bottom of the room. In a fight you are put back on your feet, with an edge less. */
@@ -284,7 +293,7 @@ export class Inside {
     const room = this.room!;
     if (p.ground) {
       const a = room.anchors.find((q) => Math.abs(q.x - p.x) < 60 && Math.abs(q.y - p.y) < 24);
-      if (a) for (const t of this.page.things) if (t instanceof Offcut) t.keep();
+      if (a) for (const t of this.page.things) t.keep?.();
       if (a && (a.x !== this.home.x || a.y !== this.home.y)) {
         this.home = { x: a.x, y: a.y, side: this.page.side };
         this.slips = 0;

@@ -32,7 +32,7 @@ export class Print {
     readonly w: number,
     readonly side: Where
   ) {
-    this.leaf = { ...slab("print", "here", false, x - w / 2, y, w, PRINT_H), side, own: true };
+    this.leaf = { ...slab("print", "here", false, x - w / 2, y, w, PRINT_H), side, bare: true };
   }
 
   get stands(): boolean {

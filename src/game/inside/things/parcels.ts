@@ -63,7 +63,7 @@ export class Parcels implements Thing {
     this.life = legs.reduce((s, l) => s + lasts(l), 0);
     const n = Math.ceil((this.life + BREAKS + 0.1) / every);
     this.all = Array.from({ length: n }, (_, i) => ({
-      leaf: { ...slab(`parcel${i}`, "here", line === undefined, AWAY, plan.y, w, h), side, own: true },
+      leaf: { ...slab(`parcel${i}`, "here", line === undefined, AWAY, plan.y, w, h), side, bare: true },
       x: AWAY,
       y: 0,
       n: i,

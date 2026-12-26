@@ -64,13 +64,17 @@ function side(ctx: Ctx, g: Game, v: View, alpha: number, s: Side): void {
   }
   if (b) omens(ctx, th, b.omens, s);
   for (const t of page.spines) spines(ctx, th, t, s, v);
-  card(ctx, th, page.leaves, s, v);
+  const things = (behind: boolean) => {
+    for (const t of page.things) {
+      const { x0, y0, x1, y1 } = t.bounds();
+      if (!!t.behind !== behind || !seen(v, x0, y0, x1 - x0, y1 - y0)) continue;
+      drawThing(t, { ctx, th, time: g.time, alpha, here: on(t.side, s), side: s });
+    }
+  };
+  things(true);
+  card(ctx, th, page.leaves, s, v, (x) => page.wet(x, s));
   if (g.inside.room) deepen(ctx, th, g.inside.room, v);
-  for (const t of page.things) {
-    const { x0, y0, x1, y1 } = t.bounds();
-    if (!seen(v, x0, y0, x1 - x0, y1 - y0)) continue;
-    drawThing(t, { ctx, th, time: g.time, alpha, here: on(t.side, s), side: s });
-  }
+  things(false);
   for (const q of page.brads) {
     if (!seen(v, q.x - 40, q.y - 40, 80, 80)) continue;
     if (on(q.side, s))
@@ -78,6 +82,7 @@ function side(ctx: Ctx, g: Game, v: View, alpha: number, s: Side): void {
     else bradOutline(ctx, q.x, q.y, th);
   }
   if (b) boss(ctx, b, g.time, th, s, lerp(b.px, b.x, alpha), lerp(b.py, b.y, alpha));
+  if (b) omens(ctx, th, b.omens, s, true);
 }
 
 const TURN = { u: 0, r: Math.PI / 2, d: Math.PI, l: -Math.PI / 2 } as const;

@@ -86,7 +86,7 @@ export class Stamp extends Boss<StampPose> {
       this.prints,
       this.spill,
     ];
-    page.leaves = [...page.leaves.filter((s) => !s.own), ...this.floor.flatMap((b) => b.leaves)];
+    page.leaves = [...page.leaves.filter((s) => !s.bare), ...this.floor.flatMap((b) => b.leaves)];
     page.refresh();
     [this.x, this.y] = [680, SITS];
     Object.assign(this.pose, { side: "front", pressed: 0, inked: 1, face: -1, open: 1, cap: undefined });

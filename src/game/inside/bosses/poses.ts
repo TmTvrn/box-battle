@@ -45,6 +45,8 @@ export interface BladePose extends Figure {
   a: number;
   /** Which of the two it is. They are a pair and not twins. */
   which: 0 | 1;
+  /** How far the red is out along the edge of him: 0 to 1, and 1 if you don't say. At 0 you can stand next to him. */
+  sharp?: number;
 }
 
 /** When there is only one left it carries both. */
@@ -55,6 +57,8 @@ export interface ShearsPose {
    * the rivet is and which way they both point, and is struck and beaten for the two of them.
    */
   joined: number | null;
+  /** They have the page between them: each half of them is on the side that its own blade is on. */
+  parted?: boolean;
 }
 
 /** `x, y` is the hinge at the top, where the head is. The legs are about 230 long. */
@@ -67,9 +71,15 @@ export interface CompassPose extends Figure {
   kneePencil: number;
   /** The needle is in the page. */
   planted: boolean;
+  /** How far the red is out on each of them. At 0 it is only steel, or lead; at 1 the point of it is red; and at 2 it is red all the way up. */
+  sharpNeedle: number;
+  sharpPencil: number;
+  /** The pencil is going round her so fast that all there is to see is where it hurts: tiers of red, like a skirt. 0 to 1. */
+  skirt: number;
 }
 
-export type BlotShape = "drop" | "moth" | "stag" | "skull" | "dogs" | "you";
+/** `puddle` is what is left of any of them when it lets go. `reach` and `gather` are a dog again, and the two ends of its stride. */
+export type BlotShape = "drop" | "puddle" | "moth" | "stag" | "skull" | "dogs" | "reach" | "gather" | "you";
 
 /** About 260 across, and the same on both sides of its middle. */
 export interface BlotPose extends Figure {
@@ -79,6 +89,19 @@ export interface BlotPose extends Figure {
   morph: number;
   /** How far the two halves are pulled apart, 0 to 1. */
   apart: number;
+  /** How large it is, if it isn't as large as that. */
+  size?: number;
+  /** Only this half of it: 1 for the right, -1 for the left. */
+  half?: 1 | -1;
+}
+
+/**
+ * The page was folded, so there are two of it: this one is in front, and the other is behind, as far from the other side of the
+ * window as this is from this one.
+ */
+export interface BlotsPose extends BlotPose {
+  /** Its halves, when they have gone their own ways. Then there is nothing in the middle. */
+  pack: readonly { x: number; y: number; half: 1 | -1 }[] | null;
 }
 
 /** About 200 across the block and 260 high. `x, y` is the middle of the block. */

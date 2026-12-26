@@ -71,9 +71,9 @@ export class Press implements Thing {
     const { x, w, side, top } = plan;
     this.side = side;
     this.y = this.py = top;
-    this.head = { ...slab("press", "here", true, x - w / 2, top - HEAD, w, HEAD), side, own: true };
+    this.head = { ...slab("press", "here", true, x - w / 2, top - HEAD, w, HEAD), side, bare: true };
     this.print = plan.prints ? new Print(x, plan.to, w - 8, side) : null;
-    const up = { ...slab("pleats", "here", true, x - w / 2 + 6, plan.roof, w - 12, top - HEAD - plan.roof), side, own: true as const };
+    const up = { ...slab("pleats", "here", true, x - w / 2 + 6, plan.roof, w - 12, top - HEAD - plan.roof), side, bare: true as const };
     this.pleats = plan.pleated ? up : null;
     this.leaves = [this.head, ...(this.pleats ? [this.pleats] : []), ...(this.print ? [this.print.leaf] : [])];
     this.put(0);

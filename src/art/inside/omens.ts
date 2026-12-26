@@ -8,10 +8,15 @@ import { AMBER, css, type Theme } from "@/game/palette";
 import { cutline } from "./cutline";
 
 /** What is about to hurt: amber, exactly as large as it will be, filling up. On the other side of the page it is only the line round it. */
-export function omens(ctx: Ctx, th: Theme, all: readonly Omen[], side: Side): void {
+export function omens(ctx: Ctx, th: Theme, all: readonly Omen[], side: Side, over = false): void {
   for (const o of all) {
+    if (!!o.over !== over) continue;
     if (!on(o.side, side)) {
       cutline(ctx, () => trace(ctx, o.shape, 1), th, AMBER, 0.55);
+      continue;
+    }
+    if (o.shape.kind === "way" && o.shape.trail) {
+      trail(ctx, o.shape, o.t);
       continue;
     }
     ctx.beginPath();
@@ -29,6 +34,35 @@ export function omens(ctx: Ctx, th: Theme, all: readonly Omen[], side: Side): vo
   }
 }
 
+/** Where somebody is going to go who is on the way already: all one piece, however it doubles back, and plainest where they are. */
+function trail(ctx: Ctx, { pts, w, through }: Extract<Omen["shape"], { kind: "way" }>, t: number): void {
+  const [[x, y]] = pts;
+  const far = pts.reduce((d, [u, v]) => Math.max(d, Math.hypot(u - x, v - y)), w);
+  ctx.save();
+  ctx.lineCap = ctx.lineJoin = "round";
+  ctx.beginPath();
+  for (const [u, v] of pts) ctx.lineTo(u, v);
+  if (pts.length < 2) ctx.lineTo(x + 0.1, y);
+  for (const [wide, a] of [
+    [w, 0.3],
+    [w - 9, 0.34],
+  ]) {
+    const g = ctx.createRadialGradient(x, y, w * 0.3, x, y, far + 1);
+    g.addColorStop(0, css(AMBER, a * t));
+    g.addColorStop(1, css(AMBER, a * 0.36 * t));
+    ctx.strokeStyle = g;
+    ctx.lineWidth = wide;
+    ctx.stroke();
+  }
+  ctx.restore();
+  if (!through) return;
+  // It hasn't got here yet, and this is where it will come out.
+  disc(ctx, x, y, 21);
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = css(AMBER, 0.95 * t);
+  ctx.stroke();
+}
+
 /** The outline of one, this much of the way full. */
 function trace(ctx: Ctx, s: Omen["shape"], u: number): void {
   if (s.kind === "disc") disc(ctx, s.x, s.y, s.r * u);
@@ -38,6 +72,15 @@ function trace(ctx: Ctx, s: Omen["shape"], u: number): void {
     const back = s.a1 < s.a0;
     ctx.arc(s.x, s.y, s.r1, s.a0, to, back);
     ctx.arc(s.x, s.y, s.r0, to, s.a0, !back);
+    ctx.closePath();
+  } else if (s.kind === "cut") {
+    const n = s.pts.length;
+    const [mx, my] = [s.pts.reduce((a, q) => a + q[0], 0) / n, s.pts.reduce((a, q) => a + q[1], 0) / n];
+    for (const [i, [x, y]] of s.pts.entries()) {
+      const at = [mx + (x - mx) * u, my + (y - my) * u] as const;
+      if (i) ctx.lineTo(...at);
+      else ctx.moveTo(...at);
+    }
     ctx.closePath();
   } else {
     // Down one side of it, and back up the other.

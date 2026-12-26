@@ -8,7 +8,7 @@ import type { Thing } from "./thing";
 /** A belt on two rollers, that carries whoever stands on it. There is one on each side of the page, and the one behind goes the other way. */
 export class Belt implements Thing {
   readonly kind = "belt";
-  readonly stays = true;
+  readonly built = true as const;
   readonly leaves: Leaf[];
   /** How far it has gone, for drawing. */
   run = 0;
@@ -21,7 +21,7 @@ export class Belt implements Thing {
     /** Units a second, to the right. */
     public v: number
   ) {
-    this.leaves = [{ ...slab("belt", "here", true, x, y, w, CELL), side, own: true }];
+    this.leaves = [{ ...slab("belt", "here", true, x, y, w, CELL), side, bare: true }];
   }
 
   update(dt: number): void {

@@ -14,7 +14,7 @@ export interface Look {
   /** How far between ticks this is. */
   alpha: number;
   here: boolean;
-  /** Which side that is. */
+  /** Which side is being drawn, for something that has parts on both. */
   side: Side;
 }
 export type Draw<T extends Thing = Thing> = (thing: T, look: Look) => void;

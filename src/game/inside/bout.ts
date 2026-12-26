@@ -39,7 +39,8 @@ export class Bout {
     const { g } = this;
     yield* wait(0.5);
     yield* coming;
-    g.speech.say(boss.name, 2, 118, 200, true);
+    // As large as will go across the window.
+    g.speech.say(boss.name, 2, boss.name.length > 7 ? 98 : 118, 200, true);
     yield* wait(1.1);
     this.engage();
   }
@@ -58,7 +59,7 @@ export class Bout {
     const { g, boss } = this;
     if (!boss || !boss.live || !boss.wound(n, ox, oy)) return;
     const { fx, clock, player: p, cam } = g;
-    const { x, y } = boss.pose;
+    const { x, y } = boss.seenAt?.(this.inside.page.side) ?? boss.pose;
     fx.flash = 0.35;
     fx.shake(14, ox, oy);
     fx.ring(x, y, 40, 420, g.backdrop.theme.text, 12, 0.55);

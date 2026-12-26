@@ -2,6 +2,9 @@
 import "./common";
 import "./offcuts";
 import "./lid";
+import "./workbasket";
+import "./spill";
+import "./board";
 import "./post";
 
 export { drawThing } from "./draws";
