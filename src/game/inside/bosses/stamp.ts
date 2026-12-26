@@ -29,7 +29,7 @@ const FALL = 0.15;
 const PACES = [155, 385, 615, 845] as const;
 const MARCH = [0, 1, 3, 4] as const;
 /** How fast the floor goes when he has it turned round, and when he only leaves it running. */
-const RETURN = 290;
+const RETURN = 250;
 const DRIFT = 95;
 
 const within = (x: number): number => Math.max(L + HALF + 8, Math.min(R - HALF - 8, x));
@@ -165,7 +165,7 @@ export class Stamp extends Boss<StampPose> {
       });
       yield* this.down(SITS);
       this.under = this.pose.side as Side;
-      yield* this.sit(i < again - 1 ? 0.2 : 1.35);
+      yield* this.sit(i < again - 1 ? 0.35 : 1.8);
     }
     yield* this.up();
   }
@@ -175,7 +175,7 @@ export class Stamp extends Boss<StampPose> {
     const { player: p, inside } = this.g;
     // From the far end, towards you.
     const paces = p.x > 500 ? [...PACES] : [...PACES].reverse();
-    const n = this.stage ? 4 : 3;
+    const n = this.stage > 1 ? 4 : 3;
     const yours = paces.reduce((k, x, i) => (Math.abs(x - p.x) < Math.abs(paces[k] - p.x) ? i : k), 0);
     const foot = (i: number): Side => ((i - yours) % 2 ? other(inside.page.side) : inside.page.side);
     const sides = paces.map((_, i) => foot(i));
@@ -184,7 +184,7 @@ export class Stamp extends Boss<StampPose> {
     this.pose.face = Math.sign(paces[1] - paces[0]);
     yield* glide(this, paces[0], 520, 0.5 / this.tempo);
     const beat = audio.band.beatLength / this.tempo;
-    const due = MARCH.map((b) => audio.band.untilBeat(1.05 / this.tempo) + b * beat);
+    const due = MARCH.map((b) => audio.band.untilBeat(1.3 / this.tempo) + b * beat);
     const all = paces.slice(0, n).map((x, i): Omen => ({ side: sides[i], t: 0, shape: this.column(x, 520) }));
     this.omens.push(...all);
     audio.inside.stampSlam(paces[0], due[0]);
@@ -227,7 +227,7 @@ export class Stamp extends Boss<StampPose> {
       this.coming = false;
     }
     // At ease.
-    yield* this.sit(1.45);
+    yield* this.sit(1.8);
     yield* this.up();
   }
 
@@ -277,7 +277,7 @@ export class Stamp extends Boss<StampPose> {
       if (i) this.pressTo = 0;
       const strip = { kind: "box", x: L, y: FLOOR_Y - SPILL_H, w: R - L, h: SPILL_H } as const;
       if (!i) yield* glide(this, x, high, 0.5 / this.tempo);
-      yield* this.toBeat([strip, this.column(x, high)], i ? 0.7 : 0.95, "both", (u) => {
+      yield* this.toBeat([strip, this.column(x, high)], i ? 1 : 1.35, "both", (u) => {
         const k = i ? smooth(Math.min(1, u * 1.6)) : 1;
         this.x = x0 + (x - x0) * (i ? k : 1);
         this.rear(u, i ? y0 + (high - y0) * k : high);
@@ -317,7 +317,7 @@ export class Stamp extends Boss<StampPose> {
       this.pressTo = 0;
       this.leave();
       pose.side = inside.page.side;
-      yield* this.toBeat([this.column(end, high)], 0.72, pose.side, (u) => this.rear(u, y0 + (high - y0) * smooth(Math.min(1, u * 2.2))));
+      yield* this.toBeat([this.column(end, high)], 0.95, pose.side, (u) => this.rear(u, y0 + (high - y0) * smooth(Math.min(1, u * 2.2))));
       yield* this.down(SITS);
       this.under = pose.side;
       yield* this.sit(i < times - 1 ? 0.4 : 0);
@@ -334,14 +334,14 @@ export class Stamp extends Boss<StampPose> {
     const way = p.x < 500 ? 1 : -1;
     const side = (pose.side = inside.page.side);
     yield* this.up();
-    for (const [i, top] of [742, 612, 482].entries()) {
+    for (const [i, top] of [762, 640, 518].entries()) {
       const x = 500 + way * (i - 1) * 250;
       const high = top - FOOT - 130;
       yield* glide(this, x, high, (i ? 0.22 : 0.4) / this.tempo);
       const shape = { kind: "box", x: x - HALF, y: high + FOOT, w: HALF * 2, h: top + PRINT_H - high - FOOT } as const;
       yield* this.toBeat([shape], 0.4, side, (u) => this.rear(u, high));
       yield* this.down(top - FOOT, 0.6);
-      prints.add(x, top, WIDE, side, { wets: 0.9, lasts: 7.5, soaks: 1.6 });
+      prints.add(x, top, WIDE, side, { wets: 0.9, lasts: 9.5, soaks: 1.6 });
       yield* this.rest(0.1);
       this.pressTo = 0;
     }
@@ -352,8 +352,8 @@ export class Stamp extends Boss<StampPose> {
     pose.face = way;
     pose.open = 0.3;
     this.squash(1.1, 0.9);
-    yield* over(3.6 / this.tempo, (u) => {
-      this.y = 262 + Math.sin(u * 14) * 7;
+    yield* over(4.4 / this.tempo, (u) => {
+      this.y = 262 + Math.sin(u * 17) * 7;
       pose.tilt = way * (0.12 + 0.05 * Math.sin(u * 9));
     });
     pose.tilt = 0;
