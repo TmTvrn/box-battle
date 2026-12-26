@@ -344,18 +344,16 @@ const fifth: RoomPlan = {
     // Up: along in front, back again behind, and along in front.
     ...beltAt(r, "B", 300),
     press(r, 49, 5, 33, { roof: 26, beat: 2, top: 29.4 }),
-    press(r, 58, 4, 30, { roof: 26, beat: 0, lap: 8, top: 28.2, prints: true, pleated: false }),
+    press(r, 58, 4, 30, { roof: 26, beat: 0, lap: 8, top: 28.2, prints: true }),
     ...beltAt(r, "C", 430),
-    press(r, 48, 4, 22, { roof: 18, beat: 4, lap: 8, top: 20.2, prints: true, pleated: false }),
+    press(r, 48, 4, 22, { roof: 18, beat: 4, lap: 8, top: 20.2, prints: true }),
     ...beltAt(r, "D", 300),
     // Over a long way down, on whatever is going past.
     parcels(73, 1, 16, { side: "front", every: 1.6, line: 10, legs: [along(12, 160, -2), { drop: 500 }] }),
     parcels(86, 1, 14, { side: "back", every: 1.6, line: 8, legs: [along(10, 160, -1), { drop: 500 }] }),
-    // And all of them, a wave at a time. The last leaves you something.
+    // And all of them, a wave at a time, towards you. The last leaves you something.
     ...beltAt(r, "E", 260),
-    ...[0, 1, 2].flatMap((k) =>
-      [1, 0.5, 0].map((late, i) => press(r, 103 + k * 13 + i * 4, 4, 14, { roof: 7, beat: k * 1.5 + late, top: 10 }))
-    ),
+    ...[0, 1, 2].flatMap((k) => [1, 0.5, 0].map((late, i) => press(r, 103 + k * 13 + i * 4, 4, 14, { roof: 7, beat: k + late, top: 10 }))),
     press(r, 143, 4, 10, { roof: 3, beat: 0, lap: 8, top: 7.6, prints: true }),
   ],
   map: [

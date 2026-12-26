@@ -106,17 +106,17 @@ export const postRoom: Place = {
   },
   near: blank,
   front(q, c) {
-    // A door post on each side, with a rail along it.
+    // A door post on each side, with a rail along it. A thin one: the belts put people right up against it, and they have to be seen.
     for (const way of [1, -1]) {
       const x = way > 0 ? -1 : SIZE + 1;
-      const post = () => q.rect(Math.min(x, x + way * 58), -1, 58, SIZE + 2);
+      const post = () => q.rect(way > 0 ? -59 : SIZE - 17, -1, 76, SIZE + 2);
       const wood = mix(c.body, INK, 0.36);
       card(q, post, wood, 0);
       inside(q, post, () => {
         q.fillStyle = css(mix(wood, c.lit, 0.6));
-        q.fillRect(x + way * 56 - 2, 0, 4, SIZE);
+        q.fillRect(x + way * 16 - 2, 0, 4, SIZE);
         q.fillStyle = css(INK, 0.35);
-        q.fillRect(x + way * 46, 0, 3, SIZE);
+        q.fillRect(x + way * 9, 0, 3, SIZE);
       });
     }
   },
