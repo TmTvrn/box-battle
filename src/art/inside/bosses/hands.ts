@@ -9,7 +9,7 @@ import { hand, handOutline } from "./hand";
 const NEARER = 0.2;
 
 function up(ctx: Ctx, h: HandPose, draw: () => void): void {
-  const k = 1 + NEARER * h.lift;
+  const k = (1 + NEARER * h.lift) * (h.size ?? 1);
   ctx.save();
   ctx.translate(h.x, h.y);
   ctx.scale(k, k);
@@ -27,6 +27,7 @@ function shadow(ctx: Ctx, h: HandPose): void {
   ctx.translate(h.x + 34 * h.lift, h.y + 62 * h.lift);
   ctx.strokeStyle = `rgb(0 0 0 / ${0.3 - 0.1 * h.lift})`;
   ctx.lineCap = "round";
+  ctx.scale(h.size ?? 1, h.size ?? 1);
   ctx.lineWidth = 206;
   ctx.beginPath();
   ctx.moveTo(-u * 30, -v * 30);

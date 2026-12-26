@@ -10,6 +10,8 @@ window.makeHand = (skill = 1) => {
   const OFF = { 0.25: 44, 0.5: 30, 1: 18, 2: 8 }[skill] ?? 18;
   const seen = [];
   let [swing, jump, dash, aim, seat] = [0, 0, 0, 0, 0];
+  /** Which way he is getting out of it, and for how much longer he won't change his mind; and what was the last thing shown. */
+  let [flee, sure, shown, since] = [0, 0, [], 99];
 
   /** How far inside one of these somebody here would be; less than nothing is that far outside. */
   const into = (s, x, y) => {
@@ -43,6 +45,8 @@ window.makeHand = (skill = 1) => {
   /** Wet ink, ink that is on its way through the page or out from under him, and ink all along the floor. */
   const ink = (t) => {
     if (t.kind === "spill" && t.deep > 0) return [{ side: "both", t: 1, shape: { kind: "box", x: 0, y: t.floor - 34, w: 1000, h: 40 } }];
+    // Half of the page, on its way over.
+    if (t.kind === "fold" && t.coming) return [{ side: "both", t: 1, shape: { kind: "box", x: t.way > 0 ? 0 : 500, y: 0, w: 500, h: 880 } }];
     if (t.kind !== "prints") return [];
     return t.all.flatMap((m) => {
       const shape = { kind: "box", x: m.x - m.w / 2, y: m.y, w: m.w, h: 44 };
@@ -74,9 +78,13 @@ window.makeHand = (skill = 1) => {
     const now = seen[0];
     const held = [];
     const mine = page.side === "back" ? 1 : 0;
+    // While there is red about, wherever was shown is still where it is going to be.
+    if (now.omens.length) [shown, since] = [now.omens, 0];
+    else since++;
+    const going = since > 0 && since < 45 && now.edges.some((e) => e.length) ? shown : [];
     const danger = (x, y, side) => {
       let worst = 0;
-      for (const o of [...now.omens, ...now.ink]) if (on(o.side, side)) worst = Math.max(worst, into(o.shape, x, y) * (0.5 + o.t));
+      for (const o of [...now.omens, ...going, ...now.ink]) if (on(o.side, side)) worst = Math.max(worst, into(o.shape, x, y) * (0.5 + o.t));
       for (const q of now.edges[side === "back" ? 1 : 0]) {
         const d = from([q.x, q.y], [q.x2 ?? q.x, q.y2 ?? q.y], x, y);
         worst = Math.max(worst, (q.r + 60 - d) * 2);
@@ -92,6 +100,7 @@ window.makeHand = (skill = 1) => {
     swing--;
     jump--;
     dash--;
+    sure--;
     const here = danger(p.x + p.vx * 0.08, p.y, page.side);
     const there = danger(p.x, p.y, mine ? "front" : "back");
     const [body] = now.body[mine];
@@ -103,7 +112,13 @@ window.makeHand = (skill = 1) => {
         held.push("dash");
         dash = 20;
       }
-      held.push(left < right || (left === right && p.x > 500) ? "left" : "right");
+      if (sure <= 0) {
+        const lean = danger(p.x - 40, p.y, page.side) - danger(p.x + 40, p.y, page.side);
+        if (left !== right) flee = left < right ? -1 : 1;
+        else flee = lean ? (lean < 0 ? -1 : 1) : p.x > 500 ? -1 : 1;
+        sure = 12;
+      }
+      held.push(flee < 0 ? "left" : "right");
       if (left > 0 && right > 0 && jump <= 0) jump = 16;
     } else if (reach) {
       if (swing === -1 || Math.random() < 0.02) aim = (Math.random() + Math.random() - 1) * OFF;

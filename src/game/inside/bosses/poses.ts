@@ -136,6 +136,8 @@ export interface HandPose extends Figure {
   sharp?: number;
   /** How far up off the page it is: 0 is flat on it. */
   lift: number;
+  /** How large it is, if it isn't as large as that. */
+  size?: number;
 }
 
 /** The first of them, and the other one if there is one yet. */
