@@ -14,6 +14,7 @@ import { steeples } from "./places/steeples";
 import { street } from "./places/street";
 import { thicket } from "./places/thicket";
 import { fallingPaper } from "./places/fallingPaper";
+import { boxEdge } from "./places/boxEdge";
 import { boxBottom } from "./places/boxBottom";
 import { corrugate, crushed, drift, flats, slats } from "./places/corrugate";
 import { drawingBoard } from "./places/drawingBoard";
@@ -56,7 +57,7 @@ export const PLACES = new Map<Theme, Place>([
   [INSIDE.postNight, nightShift],
   [INSIDE.lid, lid],
   [INSIDE.seam, seam],
-  [INSIDE.out, meadow],
+  [INSIDE.out, boxEdge],
 ]);
 
 /** What a place looks like from this side of the page. */
