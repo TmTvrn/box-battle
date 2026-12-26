@@ -21,6 +21,15 @@ const ALONE = { x: 500, y: 210 };
 const ASIDE = { left: { x: 176, y: 40 }, right: { x: 824, y: 40 } } as const;
 /** Where the page is folded over to. */
 const MIDDLE: number = 500;
+/** All of the page between there and there, as high as that: shown from the end that it will come from. */
+const across = (x0: number, x1: number, up: number): OmenShape => ({
+  kind: "way",
+  pts: [
+    [x0, (up + FLOOR_Y) / 2],
+    [x1, (up + FLOOR_Y) / 2],
+  ],
+  w: FLOOR_Y - up,
+});
 /** Higher up than this, it doesn't wait for you to come down. */
 const PERCH = 560;
 
@@ -79,7 +88,18 @@ export class Hand extends Boss<HandsPose> {
     this.creases = new Creases(this.g);
     page.things = [this.dawn, this.fold];
     for (const h of [this.one, this.two]) {
-      Object.assign(h, { ...ALONE, grip: "open", sharp: false, area: null, lift: 1, liftTo: 1, size: 1, wakes: 1, home: ALONE, here: true });
+      Object.assign(h, {
+        ...ALONE,
+        grip: "open",
+        sharp: false,
+        area: null,
+        lift: 1,
+        liftTo: 1,
+        size: 1,
+        wakes: 1,
+        home: ALONE,
+        here: true,
+      });
       Object.assign(h.pose, { tilt: DOWN, side: "front", gone: 0, hurt: 0, wind: 0, palm: 0, sharp: 0, open: 1 });
     }
     this.two.here = false;
@@ -209,6 +229,12 @@ export class Hand extends Boss<HandsPose> {
     return i % 2 && this.two.here ? this.two : this.one;
   }
 
+  /** Only the one of them that means it, whichever it was that was asked. */
+  private winds(h: Glove, u: number): void {
+    this.one.pose.wind = 0;
+    h.pose.wind = u;
+  }
+
   /** Up off the page, and out of the way. */
   private *off(h: Glove, s: number): Script {
     Object.assign(h, { sharp: false, area: null, grip: "open", liftTo: 0.75, wakes: 1 });
@@ -245,7 +271,13 @@ export class Hand extends Boss<HandsPose> {
     const y = () => (p.y < PERCH ? Math.max(250, p.y - 60) : LOW);
     yield* h.to(x(), y() - 50, DOWN, comes / this.tempo);
     const [at, to] = [x(), y()];
-    const shape = { kind: "box", x: at - PRESS.w / 2, y: to - PRESS.up, w: PRESS.w, h: Math.min(FLOOR_Y, to + PRESS.down) - to + PRESS.up } as const;
+    const shape = {
+      kind: "box",
+      x: at - PRESS.w / 2,
+      y: to - PRESS.up,
+      w: PRESS.w,
+      h: Math.min(FLOOR_Y, to + PRESS.down) - to + PRESS.up,
+    } as const;
     audio.inside.handSlap(at, warned / this.tempo);
     const from = h.x;
     // It is over all of what it is going to be on, so that has to be seen through it.
@@ -257,7 +289,7 @@ export class Hand extends Boss<HandsPose> {
         h.x = from + (at - from) * smooth(Math.min(1, u * 2));
         h.y = to - 50 - 26 * smooth(u);
         h.lift = h.liftTo = 1 + 0.4 * smooth(u);
-        h.pose.wind = u;
+        this.winds(h, u);
       },
       true
     );
@@ -314,12 +346,12 @@ export class Hand extends Boss<HandsPose> {
     h.size = SWEEP.size;
     const start = near - way * SWEEP.off;
     [h.x, h.y] = [start, SWEEP.y];
-    const shape = { kind: "box", x: from, y: SWEEP.up, w: to - from, h: FLOOR_Y - SWEEP.up } as const;
+    const shape = across(near, far, SWEEP.up);
     audio.inside.handSlap(near + way * 100, s / this.tempo);
     // The tips of them, round the edge.
     yield* this.warn([shape], s, side, (u) => {
       h.x = start + way * (110 * Math.sin(Math.min(1, u * 1.4) * QUARTER) - 50 * u ** 4);
-      h.pose.wind = u;
+      this.winds(h, u);
     });
     h.pose.wind = 0;
     h.lift = h.liftTo = 0;
@@ -431,7 +463,7 @@ export class Hand extends Boss<HandsPose> {
     lay();
     audio.inside.handFlick(h.x, s / this.tempo);
     yield* this.warn([shape], s, "both", (u) => {
-      h.pose.wind = u;
+      this.winds(h, u);
       if (u < 0.5) {
         aim(0.2);
         lay();
@@ -489,7 +521,7 @@ export class Hand extends Boss<HandsPose> {
         // Working a corner of it loose.
         fold.u = 0.055 * smooth(u) + Math.sin(u * 30) * 0.006;
         h.x = fold.edge + way * 150;
-        h.pose.wind = u;
+        this.winds(h, u);
       },
       true
     );
@@ -547,6 +579,12 @@ export class Hand extends Boss<HandsPose> {
     yield* together(this.off(one, 0.4), this.off(two, 0.4));
   }
 
+  /** As it would be by now, for somebody who wants to look at one thing out of the middle of it. */
+  ready(): void {
+    this.had = this.g.player.edgeCount;
+    if (this.stage > 1) this.second(40);
+  }
+
   private second(y: number): void {
     const { one, two } = this;
     if (two.here) return;
@@ -568,8 +606,8 @@ export class Hand extends Boss<HandsPose> {
     }
     const wide = (s: number) =>
       together(
-        one.to(-140, CLAP.y, QUARTER, s / this.tempo, () => (one.size += (CLAP.size - one.size) * 0.2)),
-        two.to(1140, CLAP.y, -QUARTER, s / this.tempo, () => (two.size += (CLAP.size - two.size) * 0.2))
+        one.to(-230, CLAP.y, QUARTER, s / this.tempo, () => (one.size += (CLAP.size - one.size) * 0.2)),
+        two.to(1230, CLAP.y, -QUARTER, s / this.tempo, () => (two.size += (CLAP.size - two.size) * 0.2))
       );
     let flip = false;
     yield* wide(0.55 * quick);
@@ -584,9 +622,13 @@ export class Hand extends Boss<HandsPose> {
       audio.inside.handSlap(500, s / this.tempo);
       // Both at once, each on its own side.
       yield* together(
-        this.warn([box(WEST)], s, left, (u) => (one.x = -140 - 40 * smooth(u))),
-        this.warn([box(500)], s, right, (u) => (two.x = 1140 + 40 * smooth(u)))
+        this.warn([across(WEST, MIDDLE, CLAP.up)], s, left, (u) => (one.x = -230 - 40 * smooth(u))),
+        this.warn([across(EAST, MIDDLE, CLAP.up)], s, right, (u) => {
+          two.x = 1230 + 40 * smooth(u);
+          two.pose.wind = u;
+        })
       );
+      two.pose.wind = 0;
       for (const h of [one, two]) h.lift = h.liftTo = 0;
       yield* together(one.to(500 - CLAP.at, CLAP.y, QUARTER, 0.1), two.to(500 + CLAP.at, CLAP.y, -QUARTER, 0.1));
       [one.area, two.area] = [inside(box(WEST)), inside(box(500))];
@@ -656,7 +698,7 @@ export class Hand extends Boss<HandsPose> {
     ] as const;
     yield* this.warn([{ kind: "way", pts, w: FINGER }], 0.72, "both", (u) => {
       h.x = x - way * 60 * smooth(u);
-      h.pose.wind = u;
+      this.winds(h, u);
     });
     h.pose.wind = 0;
     h.lift = h.liftTo = 0;

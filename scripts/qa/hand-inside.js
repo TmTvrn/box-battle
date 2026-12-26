@@ -46,7 +46,8 @@ window.makeHand = (skill = 1) => {
   const ink = (t) => {
     if (t.kind === "spill" && t.deep > 0) return [{ side: "both", t: 1, shape: { kind: "box", x: 0, y: t.floor - 34, w: 1000, h: 40 } }];
     // Half of the page, on its way over.
-    if (t.kind === "fold" && t.coming) return [{ side: "both", t: 1, shape: { kind: "box", x: t.way > 0 ? 0 : 500, y: 0, w: 500, h: 880 } }];
+    if (t.kind === "fold" && t.coming)
+      return [{ side: "both", t: 1, shape: { kind: "box", x: t.way > 0 ? 0 : 500, y: 0, w: 500, h: 880 } }];
     if (t.kind !== "prints") return [];
     return t.all.flatMap((m) => {
       const shape = { kind: "box", x: m.x - m.w / 2, y: m.y, w: m.w, h: 44 };
@@ -84,7 +85,8 @@ window.makeHand = (skill = 1) => {
     const going = since > 0 && since < 45 && now.edges.some((e) => e.length) ? shown : [];
     const danger = (x, y, side) => {
       let worst = 0;
-      for (const o of [...now.omens, ...going, ...now.ink]) if (on(o.side, side)) worst = Math.max(worst, into(o.shape, x, y) * (0.5 + o.t));
+      for (const o of [...now.omens, ...going, ...now.ink])
+        if (on(o.side, side)) worst = Math.max(worst, into(o.shape, x, y) * (0.5 + o.t));
       for (const q of now.edges[side === "back" ? 1 : 0]) {
         const d = from([q.x, q.y], [q.x2 ?? q.x, q.y2 ?? q.y], x, y);
         worst = Math.max(worst, (q.r + 60 - d) * 2);

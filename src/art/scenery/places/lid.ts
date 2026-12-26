@@ -21,10 +21,10 @@ import { BONE, css, mix, type RGB } from "@/game/palette";
 import { SIZE } from "@/game/tuning";
 
 /** The middle of it, and how far it is turned: nothing up there lies level, or somebody would try to stand on it. */
-const TOP: Pt = [510, 232];
-const TURN = -0.27;
+export const TOP: Pt = [510, 232];
+export const TURN = -0.27;
 /** Half as wide and half as tall as it looks from here; and the same of the box round you, which is out of the picture. */
-const FAR: Pt = [108, 78];
+export const FAR: Pt = [108, 78];
 const NEAR: Pt = [900, 900];
 const FOOT: Pt = [500, 600];
 

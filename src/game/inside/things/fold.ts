@@ -28,7 +28,13 @@ export class Fold implements Thing {
 
   constructor(private readonly g: Game) {}
 
-  update(): void {}
+  update(): void {
+    // Whatever was pinned to that half of it goes with it.
+    const { page, room } = this.g.inside;
+    const all = room?.brads ?? page.brads;
+    const left = this.u < 0.2 ? all : all.filter((b) => this.way * (b.x - SIZE / 2) > 0);
+    if (left.length !== page.brads.length) page.brads = [...left];
+  }
 
   /** Where the edge of it has got to. */
   get edge(): number {
@@ -49,7 +55,11 @@ export class Fold implements Thing {
       this.wall = null;
       return;
     }
-    this.wall = { ...slab("fold", "here", true, this.way > 0 ? -200 : SIZE / 2, -200, SIZE / 2 + 200, SIZE + 400), side: "both", bare: true };
+    this.wall = {
+      ...slab("fold", "here", true, this.way > 0 ? -200 : SIZE / 2, -200, SIZE / 2 + 200, SIZE + 400),
+      side: "both",
+      bare: true,
+    };
     page.leaves = [...page.leaves, this.wall];
     page.refresh();
     const { player: p } = this.g;

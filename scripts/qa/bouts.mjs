@@ -26,6 +26,16 @@ const DOES = {
     ["right", 2],
     ["bites", 2, 3],
   ],
+  // Smoothing the page is two things, there and back, so it isn't in here: it costs somebody who only stands there one for each.
+  hand: [
+    ["slap", 0, 1],
+    ["pokes", 0, 1],
+    ["turnover", 1],
+    ["slap", 1, 2],
+    ["cross", 2],
+    ["clap", 2, 2],
+    ["pokes", 2, 2],
+  ],
 };
 
 /** One of those, and then nothing else, with nobody at the buttons. How many edges it costs, from left to right. */
@@ -38,6 +48,8 @@ const stand = ([den, does, stage, ...how]) => {
     const { boss: b } = g.inside;
     b.hp = b.hpWas = b.each * (b.bars - stage);
     g.player.x = 70 + i * 61;
+    // Some of them are more than one, by then.
+    b.ready?.();
     b.instead(b[does](...how));
     b.mind = function* () {
       for (;;) yield;
