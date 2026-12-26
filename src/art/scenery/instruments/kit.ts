@@ -26,6 +26,9 @@ export interface Piece {
 /** What they are all drawn with. */
 export interface Kit {
   ctx: Ctx;
+  /** Whose pieces they are, and whether it goes by with the distance, on a road. */
+  of: object;
+  far: boolean;
   th: Theme;
   /** The colour of the light. */
   hue: RGB;

@@ -3,11 +3,25 @@
 import { blob } from "@/art/paper/edges";
 import { halo } from "@/art/paper/halo";
 import { ink, inkOver } from "@/art/paper/ink";
-import { disc } from "@/art/paper/pen";
+import { disc, type Ctx } from "@/art/paper/pen";
+import { kept } from "./kept";
 import { part, sinceStruck, type Kit, type Piece } from "./kit";
 import { TAU, clamp } from "@/engine/math";
 import { wander } from "@/engine/noise";
 import { BONE, css, mix } from "@/game/palette";
+
+/** The neck they hang from, and the board they are tied down to. Each is given how high it is at any point along. */
+function bow(ctx: Ctx, neck: (x: number) => number): void {
+  for (let x = -240; x <= 1240; x += 40) ctx.lineTo(x, neck(x) - 22);
+  for (let x = 1240; x >= -240; x -= 40) ctx.lineTo(x, neck(x) + 20 + wander(x) * 2);
+  ctx.closePath();
+}
+function sound(ctx: Ctx, board: (x: number) => number): void {
+  for (let x = -252; x <= 1252; x += 47) ctx.lineTo(x, board(x) + wander(x * 0.7) * 2);
+  ctx.lineTo(1252, board(1252) + 80);
+  ctx.lineTo(-252, board(-252) + 40);
+  ctx.closePath();
+}
 
 export function harp(k: Kit, ps: readonly Piece[]): void {
   const { ctx } = k;
@@ -15,22 +29,16 @@ export function harp(k: Kit, ps: readonly Piece[]): void {
   const neck = (x: number) => 196 + 74 * Math.sin((x - 90) * 0.0052) - (1 - t) * 420;
   const board = (x: number) => 640 + (x - 60) * 0.3 + (1 - t) * 520;
   ctx.save();
-  const bow = (dy: number) => {
-    for (let x = -240; x <= 1240; x += 40) ctx.lineTo(x, neck(x) - 22 + dy);
-    for (let x = 1240; x >= -240; x -= 40) ctx.lineTo(x, neck(x) + 20 + dy + wander(x) * 2);
-    ctx.closePath();
-  };
-  part(k, () => bow(0), k.body);
-  const sound = () => {
-    for (let x = -252; x <= 1252; x += 47) ctx.lineTo(x, board(x) + wander(x * 0.7) * 2);
-    ctx.lineTo(1252, board(1252) + 80);
-    ctx.lineTo(-252, board(-252) + 40);
-    ctx.closePath();
-  };
-  part(k, sound, k.body);
-  ctx.beginPath();
-  sound();
-  inkOver(ctx, "shade", 0.45 * k.hatch);
+  // Only what can be seen of it, and in a room that is as far as the window goes.
+  const [from, wide] = k.far ? [-256, 1524] : [-40, 1080];
+  const at = t === 1 ? 0 : null;
+  kept(k, 0, at, [from, 94, wide, 212], (q) => part(q, () => bow(q.ctx, neck), k.body));
+  kept(k, 1, at, [from, 536, wide, k.far ? 584 : 484], (q) => {
+    part(q, () => sound(q.ctx, board), k.body);
+    q.ctx.beginPath();
+    sound(q.ctx, board);
+    inkOver(q.ctx, "shade", 0.45 * k.hatch);
+  });
   ctx.lineCap = "round";
   for (const p of ps) {
     const y0 = neck(p.x) + 6;

@@ -55,6 +55,8 @@ export function drawInstrument(
   const day = isDay(th);
   const kit: Kit = {
     ctx,
+    of: o,
+    far: o.far,
     th,
     hue: day ? mix(w.hue, th.lit, w.shape === "pipes" ? 0.55 : 0.16) : w.hue,
     time,

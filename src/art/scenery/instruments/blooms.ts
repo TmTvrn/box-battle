@@ -4,9 +4,10 @@ import { gouge } from "@/art/paper/edges";
 import { halo } from "@/art/paper/halo";
 import { ink } from "@/art/paper/ink";
 import { disc } from "@/art/paper/pen";
+import { finely, kept, litLoose } from "./kept";
 import { paint, ring, sinceStruck, type Kit, type Piece } from "./kit";
 import { wander } from "@/engine/noise";
-import { BONE, css, mix } from "@/game/palette";
+import { BONE, css, mix, type RGB } from "@/game/palette";
 import { SIZE } from "@/game/tuning";
 
 export function blooms(k: Kit, ps: readonly Piece[]): void {
@@ -41,22 +42,32 @@ export function blooms(k: Kit, ps: readonly Piece[]): void {
     // All at once, and then a little too far.
     const open = Math.max(0.1, 0.16 + 0.84 * p.on + ring(p, 13, 3) * 0.42);
     const c = paint(k, p);
-    for (const [n, len, wide, tone] of [
+    // Folded or open, they are all the same as each other but for which way they point.
+    const like = open === Math.max(0.1, 0.16 + 0.84 * p.on) ? litLoose(p) : null;
+    const fine = finely();
+    for (const [j, [n, len, wide, tone]] of [
       [7, 74, 25, mix(c, k.dim, 0.22)],
       [6, 52, 21, c],
       [5, 32, 15, mix(c, BONE, 0.16 + p.on * 0.2)],
-    ] as const) {
+    ].entries() as IterableIterator<[number, readonly [number, number, number, RGB]]>) {
+      const [long, across] = [len * (0.86 + open * 0.24), wide * (0.7 + open * 0.3)];
+      const petal = (o: Kit) => {
+        o.ctx.beginPath();
+        gouge(o.ctx, 0, 0, 0, long, across, 0);
+        ink(o.ctx, tone, 0.4);
+        o.ctx.strokeStyle = css(k.dim, 0.35);
+        o.ctx.lineWidth = 1.6;
+        o.ctx.stroke();
+      };
+      const room = [-4, -across / 2 - 4, long + 8, across + 8] as const;
       for (let q = 0; q < n; q++) {
         // Folded up to a bud, or all the way out.
         const u = (q / (n - 1) - 0.5) * 2;
         const a =
           -Math.PI / 2 + Math.sin(k.time * 1.6 + q * 1.3 + p.i) * 0.03 + u * (0.34 + open * (n === 7 ? 2.5 : n === 6 ? 2.25 : 1.9)) * 0.98;
-        ctx.beginPath();
-        gouge(ctx, 0, 0, a, len * (0.86 + open * 0.24), wide * (0.7 + open * 0.3), 0);
-        ink(ctx, tone, 0.4);
-        ctx.strokeStyle = css(k.dim, 0.35);
-        ctx.lineWidth = 1.6;
-        ctx.stroke();
+        ctx.rotate(a);
+        kept(k, p.i * 3 + j, like, room, petal, fine);
+        ctx.rotate(-a);
       }
     }
     disc(ctx, 0, 0, 9 + p.on * 5);

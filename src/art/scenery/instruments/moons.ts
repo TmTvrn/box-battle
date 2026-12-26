@@ -4,6 +4,7 @@ import { blob } from "@/art/paper/edges";
 import { halo } from "@/art/paper/halo";
 import { ink } from "@/art/paper/ink";
 import { disc } from "@/art/paper/pen";
+import { finely, kept, litLoose } from "./kept";
 import { part, ring, sinceStruck, type Kit, type Piece } from "./kit";
 import { TAU, clamp } from "@/engine/math";
 import { BONE, css, mix } from "@/game/palette";
@@ -24,39 +25,45 @@ export function moons(k: Kit, ps: readonly Piece[]): void {
     ctx.lineTo(p.x, y - r - 700);
     ctx.stroke();
     ctx.save();
-    ctx.translate(p.x, 0);
+    ctx.translate(p.x, y);
     ctx.scale(spin, 1);
-    ctx.translate(-p.x, 0);
-    // Until it is rung it is only a round piece of card, hardly darker than the sky.
-    part(k, () => blob(ctx, p.x, y, r, 2, p.i + 4), mix(mix(k.body, k.th.haze, 0.3), k.body, p.on));
-    if (p.on < 1) {
-      ctx.strokeStyle = css(k.lit, 0.8 * (1 - p.on));
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      blob(ctx, p.x, y, r, 2, p.i + 4);
-      ctx.stroke();
-    }
-    ctx.beginPath();
-    blob(ctx, p.x, y, r, 2, p.i + 4);
-    ctx.clip();
-    // The bright side, coming round.
-    const bright = mix(mix(k.lit, k.hue, 0.2 + p.on * 0.5), BONE, p.on * 0.22 + p.hit * 0.4);
-    const phase = 0.2 + 0.8 * p.on;
-    ctx.beginPath();
-    ctx.arc(p.x, y, r + 3, Math.PI / 2, -Math.PI / 2);
-    ctx.ellipse(p.x, y, Math.abs(1 - phase * 2) * (r + 3), r + 3, 0, -Math.PI / 2, Math.PI / 2, phase < 0.5);
-    ink(ctx, bright, 0.5);
-    ctx.fillStyle = css(k.dim, 0.24);
-    for (const [a, d, s] of [
-      [2.6, 0.5, 0.2],
-      [3.7, 0.36, 0.13],
-      [0.6, 0.44, 0.24],
-      [5.2, 0.62, 0.12],
-    ] as const) {
-      disc(ctx, p.x + Math.cos(a + p.i) * r * d, y + Math.sin(a + p.i) * r * d, r * s);
-      ctx.fill();
-    }
+    kept(k, p.i, litLoose(p), [-r - 6, -r - 6, r * 2 + 22, r * 2 + 26], (q) => moon(q, p, r), finely());
     ctx.restore();
     ctx.globalAlpha = 1;
   }
+}
+
+function moon(k: Kit, p: Piece, r: number): void {
+  const { ctx } = k;
+  ctx.save();
+  // Until it is rung it is only a round piece of card, hardly darker than the sky.
+  part(k, () => blob(ctx, 0, 0, r, 2, p.i + 4), mix(mix(k.body, k.th.haze, 0.3), k.body, p.on));
+  if (p.on < 1) {
+    ctx.strokeStyle = css(k.lit, 0.8 * (1 - p.on));
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    blob(ctx, 0, 0, r, 2, p.i + 4);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  blob(ctx, 0, 0, r, 2, p.i + 4);
+  ctx.clip();
+  // The bright side, coming round.
+  const bright = mix(mix(k.lit, k.hue, 0.2 + p.on * 0.5), BONE, p.on * 0.22 + p.hit * 0.4);
+  const phase = 0.2 + 0.8 * p.on;
+  ctx.beginPath();
+  ctx.arc(0, 0, r + 3, Math.PI / 2, -Math.PI / 2);
+  ctx.ellipse(0, 0, Math.abs(1 - phase * 2) * (r + 3), r + 3, 0, -Math.PI / 2, Math.PI / 2, phase < 0.5);
+  ink(ctx, bright, 0.5);
+  ctx.fillStyle = css(k.dim, 0.24);
+  for (const [a, d, s] of [
+    [2.6, 0.5, 0.2],
+    [3.7, 0.36, 0.13],
+    [0.6, 0.44, 0.24],
+    [5.2, 0.62, 0.12],
+  ] as const) {
+    disc(ctx, Math.cos(a + p.i) * r * d, Math.sin(a + p.i) * r * d, r * s);
+    ctx.fill();
+  }
+  ctx.restore();
 }
