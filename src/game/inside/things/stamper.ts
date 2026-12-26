@@ -47,6 +47,8 @@ export interface StamperPlan {
   prints?: boolean;
   /** Pleated card all the way up from the head of it, so that nobody goes over the top. If there isn't room for them there, it always is. */
   pleated?: boolean;
+  /** Seconds to a beat, where they don't go by the post room's. */
+  pace?: number;
 }
 
 /** A press. It hangs there, it goes amber as far as it will come, and it stamps, on the beat. Under some of them there is something to stand on, afterwards. */
@@ -96,15 +98,19 @@ export class Stamper implements Thing {
     }
     this.py = this.y;
     const was = this.since;
-    this.put(t / BEAT + this.lead);
+    this.put(t / this.pace + this.lead);
     if (this.since < was) this.landed();
+  }
+
+  private get pace(): number {
+    return this.plan.pace ?? BEAT;
   }
 
   /** As it is at this beat. */
   private put(beats: number): void {
     const { lap, beat, warn = 1.5, stay = STAY, top, to, x, w } = this.plan;
     const b = (((beats - beat) % lap) + lap) % lap;
-    this.since = b * BEAT;
+    this.since = b * this.pace;
     const left = lap - b;
     this.coming = left < DOWN;
     this.warned = left < warn + DOWN && !this.coming ? 1 - (left - DOWN) / warn : 0;
@@ -124,9 +130,9 @@ export class Stamper implements Thing {
     [head.y, head.ty] = [this.y - HEAD, this.y - HEAD];
     if (!print) return;
     print.wet = Math.max(0, 1 - b / WET);
-    print.dry = Math.max(0, b - WET) * BEAT;
+    print.dry = Math.max(0, b - WET) * this.pace;
     // It is about to be printed again.
-    print.peeled = Math.max(0, 1 - (left * BEAT) / PEELS) * 0.6;
+    print.peeled = Math.max(0, 1 - (left * this.pace) / PEELS) * 0.6;
     print.leaf.x = print.leaf.tx = print.wet <= 0 && !this.coming ? x - w / 2 + 4 : AWAY;
   }
 

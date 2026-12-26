@@ -174,7 +174,7 @@ function parcel(ctx: Ctx, p: Parcel, w: number, h: number, th: Theme): void {
 }
 
 draws<Parcels>("parcels", (all, { ctx, th, here }) => {
-  const { x, w, h, line, hatch, legs, side } = all.plan;
+  const { x, w, h, line, hatch, sill, legs, side } = all.plan;
   const b = all.bounds();
   const along = legs.reduce((s, l) => s + ("drop" in l ? 0 : l.dx), 0);
   const rise = legs.reduce((s, l) => s + ("drop" in l ? 0 : (l.dy ?? 0)), 0);
@@ -194,7 +194,26 @@ draws<Parcels>("parcels", (all, { ctx, th, here }) => {
       ctx.stroke();
     } else cutline(ctx, wire, th, undefined, 0.3);
   }
+  if (sill !== undefined) {
+    // One cord, all the way up, and they are tied on to it.
+    const cord = () => {
+      ctx.moveTo(x + w / 2, sill);
+      ctx.lineTo(x + w / 2, sill + rise);
+    };
+    if (here) {
+      ctx.beginPath();
+      cord();
+      ctx.strokeStyle = css(mix(sheetTone(th, side), INK, 0.62));
+      ctx.lineWidth = 4;
+      ctx.stroke();
+    } else cutline(ctx, cord, th, undefined, 0.3);
+  }
   ctx.save();
+  if (sill !== undefined) {
+    ctx.beginPath();
+    ctx.rect(b.x0, b.y0 - 40, b.x1 - b.x0, sill - b.y0 + 40);
+    ctx.clip();
+  }
   if (hatch !== undefined) {
     ctx.beginPath();
     if (way > 0) ctx.rect(hatch, b.y0, b.x1 - hatch, b.y1 - b.y0 + 40);

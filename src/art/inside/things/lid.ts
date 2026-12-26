@@ -8,8 +8,13 @@ import { FAR, TOP, TURN } from "@/art/scenery/places/lid";
 import type { Dawn } from "@/game/inside/things/dawn";
 import type { Fold } from "@/game/inside/things/fold";
 import type { Hole } from "@/game/inside/things/hole";
+import type { Mover } from "@/game/inside/things/mover";
+import type { Opener } from "@/game/inside/things/opener";
+import type { Shade } from "@/game/inside/things/shade";
+import type { Taken } from "@/game/inside/things/taken";
 import { BONE, INK, RED, css, mix } from "@/game/palette";
 import { SIZE } from "@/game/tuning";
+import { glove } from "../bosses/hands";
 import { draws } from "./draws";
 
 /** Everything on the page as far as the edge of it, seen from more and more to one side as it comes up. */
@@ -95,6 +100,9 @@ draws<Dawn>("dawn", (d, { ctx, th, time }) => {
   const light = mix(mix(th.haze, th.tint, 0.75), BONE, 0.45);
   const [w, h] = FAR;
   const gap = 5 + 62 * d.open;
+  const { x0, y0 } = d.bounds();
+  ctx.save();
+  ctx.translate(x0, y0);
   halo(ctx, ...TOP, 240 + 420 * d.open, light, 0.42 * d.open);
   ctx.save();
   ctx.translate(...TOP);
@@ -147,6 +155,7 @@ draws<Dawn>("dawn", (d, { ctx, th, time }) => {
   ctx.fillStyle = css(light, 0.9);
   ctx.fillRect(-w, -h - 3, w * 2, 5 + 8 * d.open);
   ctx.restore();
+  ctx.restore();
 });
 
 /** Where a finger has been. The page stands up round it in five or six bits, and there is light on the other side. */
@@ -180,6 +189,54 @@ draws<Hole>("hole", (o, { ctx, th, side }) => {
     ctx.beginPath();
     cut(ctx, [a, m, m2, b], 1.8, i + 3, 9);
     ink(ctx, mix(mix(th.slab, BONE, 0.3), INK, i % 2 ? 0.12 : 0.3), 0.4);
+  }
+  ctx.restore();
+});
+
+// --- it, about the place ----------------------------------------------------------------------------------------------
+
+for (const kind of ["mover", "taken", "opener"])
+  draws<Mover | Taken | Opener>(kind, ({ him }, { ctx, th, time }) => {
+    if (!him.gone) glove(ctx, him, time, th);
+  });
+
+/** Each finger of it from the thumb: from where on the palm, to where. */
+const SHADOW: readonly (readonly [number, number, number, number])[] = [
+  [-60, 40, -190, -40],
+  [-78, -60, -112, -282],
+  [-26, -70, -36, -330],
+  [28, -70, 42, -312],
+  [78, -60, 112, -246],
+];
+
+/** All of it in the one stroke, so that it is no darker where one thing goes over another. It is a long way off, and soft at the edge. */
+draws<Shade>("shade", (s, { ctx, th }) => {
+  if (!s.u) return;
+  const { x0, y0 } = s.bounds();
+  const u = s.way > 0 ? s.u : 1 - s.u;
+  ctx.save();
+  ctx.translate(x0 - 420 + 1840 * u, y0 + 720 - 380 * Math.sin(s.u * Math.PI));
+  ctx.rotate(s.way * (0.5 - 0.35 * Math.sin(s.u * Math.PI)));
+  ctx.scale(1.5, 1.5);
+  ctx.lineCap = ctx.lineJoin = "round";
+  ctx.strokeStyle = css(mix(th.wall, INK, 0.6), 0.2);
+  for (const more of [0, 22]) {
+    ctx.beginPath();
+    for (const [x, y, x2, y2] of SHADOW) {
+      ctx.moveTo(x, y);
+      ctx.lineTo(x2, y2);
+    }
+    // The palm, and the wrist.
+    for (const y of [-40, 0, 40, 80]) {
+      ctx.moveTo(-74, y);
+      ctx.lineTo(74, y);
+    }
+    for (const d of [-1, 1]) {
+      ctx.moveTo(d * 30, 90);
+      ctx.lineTo(d * 40, 420);
+    }
+    ctx.lineWidth = 58 + more;
+    ctx.stroke();
   }
   ctx.restore();
 });

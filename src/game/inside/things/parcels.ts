@@ -30,6 +30,8 @@ export interface ParcelsPlan {
   line?: number;
   /** They come out from behind here, whichever way they are going. */
   hatch?: number;
+  /** They go straight up, on a cord, and this is what they come up from behind. You can jump up through those as well. */
+  sill?: number;
 }
 
 /** One of them, on its way. */
@@ -58,12 +60,12 @@ export class Parcels implements Thing {
   private readonly life: number;
 
   constructor(readonly plan: ParcelsPlan) {
-    const { side, w, h, legs, every, line } = plan;
+    const { side, w, h, legs, every, line, sill } = plan;
     this.side = side;
     this.life = legs.reduce((s, l) => s + lasts(l), 0);
     const n = Math.ceil((this.life + BREAKS + 0.1) / every);
     this.all = Array.from({ length: n }, (_, i) => ({
-      leaf: { ...slab(`parcel${i}`, "here", line === undefined, AWAY, plan.y, w, h), side, bare: true },
+      leaf: { ...slab(`parcel${i}`, "here", line === undefined && sill === undefined, AWAY, plan.y, w, h), side, bare: true },
       x: AWAY,
       y: 0,
       n: i,
