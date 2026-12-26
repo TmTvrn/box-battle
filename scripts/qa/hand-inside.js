@@ -46,6 +46,17 @@ window.makeHand = (skill = 1) => {
   };
   const on = (w, s) => w === "both" || w === s;
 
+  /**
+   * Somebody who is on their guard until they have missed: what there is of them to go for is only what they have left open, on
+   * whichever side of the page that is. Anybody who hasn't got the hang of it goes for them anyway, now and then.
+   */
+  const open = (then) => {
+    if (!then.bare || (skill < 0.5 && g.time % 9 < 2)) return then;
+    const at = (side) => then.bare.filter((q) => on(q.side, side)).map((q) => ({ x: q.x, y: q.y, r: 40 }));
+    const body = [at("front"), at("back")];
+    return { ...then, body, side: body[0].length ? (body[1].length ? "both" : "front") : "back", none: !then.bare.length };
+  };
+
   return () => {
     const { player: p, inside } = g;
     const b = inside.boss;
@@ -60,10 +71,13 @@ window.makeHand = (skill = 1) => {
       edges: ["front", "back"].map((s) => (b.reeling ? [] : b.edges(s).map((q) => ({ ...q })))),
       reeling: b.reeling,
       steel: b.steel ?? 0,
-      things: page.things.filter((t) => t.touch).map((t) => ({ t, x: t.x, y: t.y, r: t.r ?? 30, side: t.side })),
+      bare: b.bare?.map((q) => ({ ...q })),
+      things: page.things
+        .filter((t) => t.touch && (t.kind !== "hung" || t.stage === 1))
+        .map((t) => ({ t, x: t.x, y: t.y, r: t.r ?? 30, side: t.side })),
     });
     if (seen.length > LATE + 1) seen.shift();
-    const now = seen[0];
+    const now = open(seen[0]);
     const held = [];
     const mine = page.side === "back" ? 1 : 0;
     const danger = (x, y, side) => {
@@ -129,14 +143,17 @@ window.makeHand = (skill = 1) => {
     const reach = target;
     const long = worn === "workbasket" ? 34 : 0;
     if (here > 0) {
-      const left = danger(p.x - 150, p.y, page.side);
-      const right = danger(p.x + 150, p.y, page.side);
+      const left = danger(p.x - 150, p.y, page.side) + danger(p.x - 90, p.y, page.side) / 2;
+      const right = danger(p.x + 150, p.y, page.side) + danger(p.x + 90, p.y, page.side) / 2;
       if (p.dash.ready && dash <= 0 && there < here * 0.4 && here > 30) {
         held.push("dash");
         dash = 20;
       }
-      held.push(left < right || (left === right && p.x > 500) ? "left" : "right");
-      if (left > 0 && right > 0 && jump <= 0) jump = 16;
+      // Whichever way is better; and if there is nothing in it, the way it is going already.
+      const same = Math.abs(p.vx) > 40 ? p.vx < 0 : p.x > 500;
+      held.push(left < right || (left === right && same) ? "left" : "right");
+      // No way out along the floor. If it isn't here yet, then not yet.
+      if (left > 0 && right > 0 && jump <= 0 && (!due || due > 0.7 || skill < 1)) jump = 16;
     } else if (reach) {
       if (swing === -1 || Math.random() < 0.02) aim = (Math.random() + Math.random() - 1) * OFF;
       // Somebody who is steel in front has to be got round behind, and then it is the near end of the soft of them that is wanted.
@@ -167,6 +184,7 @@ window.makeHand = (skill = 1) => {
         swing = Math.round(16 + 10 / skill);
       }
     } else if (
+      !now.none &&
       now.side !== page.side &&
       now.side !== "both" &&
       p.dash.ready &&
@@ -181,6 +199,10 @@ window.makeHand = (skill = 1) => {
         held.push(to > 0 ? "right" : "left", "dash");
         dash = 30;
       }
+    } else if (now.none) {
+      // Nothing to go for, and all the time there is to get back to the middle.
+      const off = 500 - p.x;
+      if (Math.abs(off) > 120 && danger(p.x + Math.sign(off) * 90, p.y, page.side) <= 0) held.push(off > 0 ? "right" : "left");
     } else if (now.side !== page.side && body === undefined) {
       // They are on the other side, with their back to somewhere, and there is all of this side to get there by.
       const [it] = now.body[1 - mine];

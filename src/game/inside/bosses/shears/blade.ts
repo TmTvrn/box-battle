@@ -58,6 +58,8 @@ export class Blade {
   grow = 1;
   /** Everything of him hurts, and not only the edge: he is on his way through the page. */
   whole = false;
+  /** There is as much of him behind him: he is coming out of the wall. */
+  tail = false;
   /** Where he was a tick ago, and is now. */
   private was: Held | null = null;
   private now: Held | null = null;
@@ -111,7 +113,7 @@ export class Blade {
   edges(): Part[] {
     if (!this.sharp) return [];
     const edge = (q: Omit<Held, "sharp">) => this.length(q, 34, POINT - 4, 6, 17);
-    const all = [edge(this), ...(this.whole ? this.body() : [])];
+    const all = [edge(this), ...(this.whole ? this.body() : []), ...(this.tail ? [this.length(this, -120, 34, 0, 17)] : [])];
     const { was } = this;
     if (!was?.sharp) return all;
     const to = edge(this);
