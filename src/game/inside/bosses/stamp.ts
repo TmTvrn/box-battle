@@ -36,7 +36,7 @@ const SORTS = 215;
 /** Seconds of amber before what he has left behind him is wet. */
 const SEEPS = 0.5;
 /** How many times he can be hit, sitting down, before he has had enough of it and gets up. */
-const PATIENCE = 5;
+const PATIENCE = 4;
 
 /** All along the floor, as deep as the ink will be. */
 const FLOODED = { kind: "box", x: L, y: FLOOR_Y - SPILL_H, w: R - L, h: SPILL_H } as const;
@@ -51,7 +51,7 @@ export class Stamp extends Boss<StampPose> {
   readonly id = "stamp";
   readonly name = "THE STAMP";
   readonly bars = 3;
-  readonly each = 25;
+  readonly each = 22;
   readonly pose: StampPose = { ...FIGURE, pressed: 0, inked: 1, sharp: 0 };
   private floor: Belt[] = [];
   private prints!: Prints;
