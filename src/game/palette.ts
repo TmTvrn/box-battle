@@ -136,6 +136,8 @@ export const INSIDE = {
     haze: hex("#fff4dc"),
     tint: hex("#aa9c98"),
   },
+  /** And round the back of it, where the night shift is. Dusk, and no darker, because you may be in and out of it twice in a second. */
+  postNight: dark("#23263a", "#454d6c", "#565d7a", "#7b7078", "#7a1c2e", "#8b94b8", "#948680", "#efe2c8"),
   lid: dark("#0c1130", "#1d2657", "#31408a", "#6576c4", "#7a1c2e", "#a8b2ec", "#e6c6cf"),
   /** Between two sheets, where the glue has gone. */
   seam: dark("#0d0c14", "#221f30", "#37334a", "#5d5674", "#7a1c2e", "#d9d2ec", "#8d86a8"),

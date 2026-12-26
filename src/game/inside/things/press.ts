@@ -18,6 +18,10 @@ export const BEAT = (foot * 15) / bpm;
 const DOWN = 0.14;
 const STAY = 0.5;
 const RISE = 0.7;
+/** How far it draws itself up first. */
+const BACK = 12;
+/** Anybody can stand on the head of one, and ride it, if there is this much room over that when it is as high as it goes. */
+const ROOM = 64;
 /** Beats that what it has printed is wet for, from when it landed. */
 const WET = 2;
 /** How tall the head of it is, and the rubber under that. */
@@ -36,11 +40,12 @@ export interface PressPlan {
   /** Beats from one stamp to the next, and which of them it lands on. */
   lap: number;
   beat: number;
-  /** Beats of amber. */
+  /** Beats of amber, and beats that it stays down for. */
   warn?: number;
+  stay?: number;
   /** It leaves something behind. */
   prints?: boolean;
-  /** Pleated card all the way up from the head of it, so that nobody goes over the top. */
+  /** Pleated card all the way up from the head of it, so that nobody goes over the top. If there isn't room for them there, it always is. */
   pleated?: boolean;
 }
 
@@ -59,7 +64,11 @@ export class Press implements Thing {
   coming = false;
   /** Seconds since it landed. */
   since = 9;
-  private readonly head: Leaf;
+  /** How far out the red of it is, 0 to 1. Only when it means it: the rest of the time it is blunt, and dark. */
+  bared = 0;
+  /** Card all the way up. */
+  readonly pleated: boolean;
+  readonly head: Leaf;
   private readonly pleats: Leaf | null;
   /** Beats that the band was ahead of this room when you came in, so that it all goes on the first of the bar. */
   private lead: number | null = null;
@@ -74,7 +83,8 @@ export class Press implements Thing {
     this.head = { ...slab("press", "here", true, x - w / 2, top - HEAD, w, HEAD), side, bare: true };
     this.print = plan.prints ? new Print(x, plan.to, w - 8, side) : null;
     const up = { ...slab("pleats", "here", true, x - w / 2 + 6, plan.roof, w - 12, top - HEAD - plan.roof), side, bare: true as const };
-    this.pleats = plan.pleated ? up : null;
+    this.pleated = plan.pleated ?? top - HEAD - BACK - plan.roof < ROOM;
+    this.pleats = this.pleated ? up : null;
     this.leaves = [this.head, ...(this.pleats ? [this.pleats] : []), ...(this.print ? [this.print.leaf] : [])];
     this.put(0);
   }
@@ -92,7 +102,7 @@ export class Press implements Thing {
 
   /** As it is at this beat. */
   private put(beats: number): void {
-    const { lap, beat, warn = 1.5, top, to, x, w } = this.plan;
+    const { lap, beat, warn = 1.5, stay = STAY, top, to, x, w } = this.plan;
     const b = (((beats - beat) % lap) + lap) % lap;
     this.since = b * BEAT;
     const left = lap - b;
@@ -100,13 +110,14 @@ export class Press implements Thing {
     this.warned = left < warn + DOWN && !this.coming ? 1 - (left - DOWN) / warn : 0;
     let u = 0;
     if (this.coming) u = (1 - left / DOWN) ** 2;
-    else if (b < STAY) u = 1;
-    else if (b < STAY + RISE) {
-      const k = (b - STAY) / RISE;
+    else if (b < stay) u = 1;
+    else if (b < stay + RISE) {
+      const k = (b - stay) / RISE;
       u = 1 - k * k * (3 - 2 * k);
     }
     // Up a little first.
-    const back = this.warned ? 12 * Math.sin((Math.min(1, this.warned * 1.6) * Math.PI) / 2) : this.coming ? 12 * (1 - u) : 0;
+    const back = this.warned ? BACK * Math.sin((Math.min(1, this.warned * 1.6) * Math.PI) / 2) : this.coming ? BACK * (1 - u) : 0;
+    this.bared = this.coming ? 1 : this.warned ? Math.max(0, Math.min(1, (this.warned - 0.5) * 3)) : Math.max(0, 1 - this.since / 0.14);
     this.y = top + (to - top) * u - back;
     const { head, print, pleats } = this;
     if (pleats) pleats.h = Math.max(1, this.y - HEAD - this.plan.roof);

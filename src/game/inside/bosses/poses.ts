@@ -110,6 +110,8 @@ export interface StampPose extends Figure {
   pressed: number;
   /** How wet the face of him is, 0 to 1. */
   inked: number;
+  /** How far the red is out, underneath: 0 to 1, and 1 if you don't say. At 0 it is only rubber, dark and flat, and he is only sitting there. */
+  sharp?: number;
   /** Where his cap has got to from where it goes, and how far round, if it isn't on him. */
   cap?: { x: number; y: number; a: number };
 }

@@ -9,8 +9,10 @@ import type { Bite, Thing } from "./thing";
 /** One that THE STAMP has left, and how it is getting on. */
 export interface Mark extends Print {
   side: Side;
-  /** Seconds since it was printed. */
+  /** Seconds since it was printed. Less than nothing, while it is only amber. */
   age: number;
+  /** Seconds that it was amber for: it comes out from under him, and nobody is ever standing in it when it does. */
+  seeps: number;
   /** Seconds that it is wet for, and that it is dry for after that. */
   wets: number;
   lasts: number;
@@ -38,11 +40,19 @@ export class Prints implements Thing {
     private readonly floor: readonly Belt[]
   ) {}
 
-  add(x: number, y: number, w: number, side: Side, o: { wets: number; lasts: number; soaks?: number; rides?: boolean }): Mark {
+  add(
+    x: number,
+    y: number,
+    w: number,
+    side: Side,
+    o: { wets: number; lasts: number; seeps?: number; soaks?: number; rides?: boolean }
+  ): Mark {
     // One on top of another is the same as one.
     for (const m of this.all) if (m.side === side && Math.abs(m.x - x) < w * 0.6 && Math.abs(m.y - y) < PRINT_H) this.end(m);
     const mark = Object.assign(new Print(x, y, w, side) as Mark, {
-      age: 0,
+      age: -(o.seeps ?? 0),
+      seeps: o.seeps ?? 0,
+      covered: !!o.seeps,
       wets: o.wets,
       lasts: o.lasts,
       soaks: o.soaks ?? 0,
@@ -55,6 +65,11 @@ export class Prints implements Thing {
   /** What is on its way through, and how far it has got: 0 to 1. */
   coming(m: Mark): number {
     return m.soaks && m.age > m.soaks - COMES ? Math.min(1, (m.age - m.soaks + COMES) / COMES) : 0;
+  }
+
+  /** What is on its way out from under him, and how far it has got. */
+  seeping(m: Mark): number {
+    return m.age < 0 ? 1 + m.age / m.seeps : 0;
   }
 
   /** None of it hurts anybody any more. */
@@ -76,7 +91,8 @@ export class Prints implements Thing {
     for (const m of [...this.all]) {
       const stood = m.stands;
       m.age += dt;
-      m.wet = Math.max(0, 1 - m.age / m.wets);
+      m.covered = m.age < 0;
+      m.wet = Math.max(0, Math.min(1, 1 - m.age / m.wets));
       m.dry = Math.max(0, m.age - m.wets);
       m.peeled = Math.max(0, Math.min(1, 1 - (m.wets + m.lasts - m.age) / PEELS));
       if (m.rides) {
@@ -89,7 +105,7 @@ export class Prints implements Thing {
       m.leaf.x = m.leaf.tx = m.x - m.w / 2;
       if (m.soaks && m.age >= m.soaks) {
         m.soaks = 0;
-        this.add(m.x, m.y, m.w, other(m.side), m);
+        this.add(m.x, m.y, m.w, other(m.side), { wets: m.wets, lasts: m.lasts, rides: m.rides });
         this.g.dust(m.x, m.y + PRINT_H, 3);
       }
       if (m.stands !== stood) {

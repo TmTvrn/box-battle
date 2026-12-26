@@ -43,12 +43,29 @@ function lip(ctx: Ctx, x: number, y: number, w: number, color: RGB): void {
 /** From one slat of a belt to the next. */
 const SLAT = 34;
 
-draws<Belt>("belt", (b, { ctx, th, here }) => {
-  // There is always one of them on your own side, in the same place.
-  if (!here) return;
-  const { x, y, w, v } = b;
-  const h = CELL;
+/** As fast as any of them goes, near enough. */
+const QUICK = 600;
+
+/** An arrow cut in a slat, about the middle of it. The quicker it goes the longer it is, and the more it leans. */
+function arrow(ctx: Ctx, x: number, y0: number, y1: number, v: number, wide: number): void {
   const way = Math.sign(v) || 1;
+  const lean = way * (6 + 17 * Math.min(1, Math.abs(v) / QUICK));
+  const tail = way * wide;
+  const mid = (y0 + y1) / 2;
+  ctx.moveTo(x - lean, y0);
+  ctx.lineTo(x - lean + tail, y0);
+  ctx.lineTo(x + tail, mid);
+  ctx.lineTo(x - lean + tail, y1);
+  ctx.lineTo(x - lean, y1);
+  ctx.lineTo(x, mid);
+  ctx.closePath();
+}
+
+draws<Belt>("belt", (b, { ctx, th, here, time }) => {
+  // There is always one of them on your own side, in the same place. The other one is drawn with it.
+  if (!here) return;
+  const { x, y, w, v, over } = b;
+  const h = CELL;
   const round = (d: number) => ctx.roundRect(x + d, y + d, w - d * 2, h - d * 2, h / 2 - d);
   ctx.fillStyle = SHADE;
   ctx.beginPath();
@@ -59,25 +76,28 @@ draws<Belt>("belt", (b, { ctx, th, here }) => {
   round(0);
   ink(ctx, mix(CANVAS, sheetTone(th, b.side), 0.16), 0.5);
   ctx.clip();
-  // Slats, each cut on a slant towards where it is going: along the top, and back underneath.
-  const from = ((b.run % SLAT) + SLAT) % SLAT;
+  const shake = b.shiver * Math.sin(time * 64) * 5;
+  const slats = (run: number, each: (q: number) => void) => {
+    const from = ((run % SLAT) + SLAT) % SLAT;
+    for (let q = x + from - SLAT; q < x + w + SLAT; q += SLAT) each(q + shake);
+  };
   ctx.beginPath();
-  for (let q = x + from - SLAT; q < x + w + SLAT; q += SLAT) {
-    const d = way * 9;
-    ctx.moveTo(q - d, y + 2);
-    ctx.lineTo(q + 9 - d, y + 2);
-    ctx.lineTo(q + 9 + d * 0.4, y + 12);
-    ctx.lineTo(q + 9 - d, y + 20);
-    ctx.lineTo(q - d, y + 20);
-    ctx.lineTo(q + d * 0.4, y + 12);
-    ctx.closePath();
-  }
+  slats(b.run, (q) => arrow(ctx, q, y + 2, y + 20, v, 9));
   ink(ctx, mix(CANVAS, BONE, 0.44), 0.4);
   ctx.restore();
-  // The board along the side of it, and the rollers it goes round.
+  // The board along the side of it, and through that, where it would be cut, which way the one behind is going.
   ctx.beginPath();
   cut(ctx, box(x + 16, y + 21, w - 32, h - 24), 1, x * 0.1);
   ink(ctx, mix(sheetTone(th, b.side), INK, 0.12), 0.4);
+  if (over) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x + 30, y + 21, w - 60, h - 21);
+    ctx.clip();
+    cutline(ctx, () => slats(over.run, (q) => arrow(ctx, q, y + 24, y + 35, over.v, 7)), th, BONE, 0.72);
+    ctx.restore();
+  }
+  // And the rollers it goes round.
   const spin = (b.run / (h / 2)) % TAU;
   const n = Math.max(2, Math.round(w / 170) + 1);
   for (let i = 0; i < n; i++) {
@@ -87,7 +107,7 @@ draws<Belt>("belt", (b, { ctx, th, here }) => {
     ink(ctx, mix(BRASS, INK, 0.12), 0.4);
     ctx.save();
     ctx.translate(cx, y + h / 2 + (i % (n - 1) ? 9 : 0));
-    ctx.rotate(spin);
+    ctx.rotate(spin + shake * 0.1);
     ctx.fillStyle = css(INK, 0.55);
     ctx.fillRect(-r * 0.8, -1.3, r * 1.6, 2.6);
     ctx.restore();
@@ -157,12 +177,14 @@ draws<Parcels>("parcels", (all, { ctx, th, here }) => {
   const { x, w, h, line, hatch, legs, side } = all.plan;
   const b = all.bounds();
   const along = legs.reduce((s, l) => s + ("drop" in l ? 0 : l.dx), 0);
+  const rise = legs.reduce((s, l) => s + ("drop" in l ? 0 : (l.dy ?? 0)), 0);
   const way = Math.sign(along) || 1;
   if (line !== undefined) {
     const [x0, x1] = [Math.min(x, x + along) + w / 2, Math.max(x, x + along) + w / 2];
     const wire = () => {
-      ctx.moveTo(x0, line);
-      ctx.quadraticCurveTo((x0 + x1) / 2, line + 10, x1, line);
+      const [y0, y1] = way > 0 ? [line, line + rise] : [line + rise, line];
+      ctx.moveTo(x0, y0);
+      ctx.quadraticCurveTo((x0 + x1) / 2, (y0 + y1) / 2 + 10, x1, y1);
     };
     if (here) {
       ctx.beginPath();
@@ -184,18 +206,19 @@ draws<Parcels>("parcels", (all, { ctx, th, here }) => {
     if (line !== undefined && p.hung) {
       // Two strings, up to a hook that runs along the line.
       const cx = p.x + w / 2;
+      const hook = line + p.y - all.plan.y;
       ctx.strokeStyle = css(mix(INK, th.slab, here ? 0.1 : 0.5), here ? 1 : 0.5);
       ctx.lineWidth = 2.2;
       ctx.beginPath();
       for (const d of [-1, 1]) {
-        ctx.moveTo(cx, line + 8);
+        ctx.moveTo(cx, hook + 8);
         ctx.lineTo(cx + d * w * 0.4, p.y);
       }
       ctx.stroke();
       if (here) {
-        disc(ctx, cx, line + 2, 8);
+        disc(ctx, cx, hook + 2, 8);
         ink(ctx, BRASS, 0.3);
-        disc(ctx, cx, line + 2, 2.6);
+        disc(ctx, cx, hook + 2, 2.6);
         ctx.fillStyle = css(INK);
         ctx.fill();
       }
@@ -283,7 +306,24 @@ export function printed(ctx: Ctx, th: Theme, p: Print, here: boolean, time: numb
     cutline(ctx, () => ctx.rect(left + 2, p.y + 2, w - 4, h - 4), th, wet > 0 ? RED : undefined, 0.62);
     return;
   }
-  const seed = Math.round(w * 3 + p.y);
+  const seed = p.n;
+  // By hand, and he does a great many: turned a little, hardly ever in the middle, and now and then twice.
+  const mark = (color: RGB, a: number) => {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(3, 3, w - 6, h - 6);
+    ctx.clip();
+    ctx.translate(w / 2, h / 2);
+    ctx.rotate((hash(seed) - 0.5) * 0.13);
+    ctx.translate(-w / 2 + (hash(seed + 1) - 0.5) * 26, -h / 2 + (hash(seed + 2) - 0.5) * 7);
+    if (hash(seed + 3) > 0.72) {
+      ctx.translate(5, -3);
+      postmark(ctx, w, h, color, a * 0.4);
+      ctx.translate(-5, 3);
+    }
+    postmark(ctx, w, h, color, a);
+    ctx.restore();
+  };
   ctx.save();
   ctx.translate(left, p.y + p.leaf.dip);
   if (p.peeled) {
@@ -301,7 +341,7 @@ export function printed(ctx: Ctx, th: Theme, p: Print, here: boolean, time: numb
     ctx.beginPath();
     cut(ctx, box(4, 4, w - 8, h - 8), 1.6, seed);
     ink(ctx, RED, 0.34);
-    postmark(ctx, w, h, mix(BLOOD, INK, 0.2), 0.75);
+    mark(mix(BLOOD, INK, 0.2), 0.75);
     // It shines for as long as it is wet.
     ctx.fillStyle = css(BONE, 0.8 * Math.min(1, wet * 1.6));
     for (let i = 0; i < w / 34; i++) ctx.fillRect(12 + i * 32 + wander(i + seed) * 5, 7, 12 + wander(i * 3) * 5, 2.6);
@@ -316,7 +356,13 @@ export function printed(ctx: Ctx, th: Theme, p: Print, here: boolean, time: numb
   perforated(ctx, w, h);
   // Just dry, it is as white as it ever is.
   ink(ctx, mix(BONE, [255, 255, 255], Math.max(0, 1 - p.dry * 3) * 0.8), 0.22);
-  postmark(ctx, w, h, mix(th.slab, INK, 0.35), 0.5);
+  mark(mix(th.slab, INK, 0.35), 0.62);
+  // One corner of it never had enough ink.
+  const starved = hash(seed + 4) > 0.5 ? w - 34 : 0;
+  ctx.fillStyle = css(BONE, 0.62);
+  ctx.beginPath();
+  cut(ctx, [[starved, 2], [starved + 34, 2], [starved + (starved ? 34 : 12), h - 4], [starved + (starved ? 18 : 0), h - 4]], 2.4, seed); // prettier-ignore
+  ctx.fill();
   lip(ctx, 0, 0, w, th.edge);
   if (p.peeled) {
     const k = 8 + 16 * Math.min(1, p.peeled * 1.7);
@@ -331,11 +377,12 @@ export function printed(ctx: Ctx, th: Theme, p: Print, here: boolean, time: numb
 }
 
 draws<Prints>("prints", (all, { ctx, th, time, side }) => {
-  // What is coming through, exactly as large as it will be.
+  // What is on its way out from under him, over him, because he is sitting on it; and what is coming through, exactly as large as it will be.
   for (const m of all.all) {
-    const t = all.coming(m);
-    if (!t) continue;
-    omens(ctx, th, [{ side: other(m.side), t, shape: { kind: "box", x: m.x - m.w / 2, y: m.y, w: m.w, h: PRINT_H } }], side);
+    const [out, through] = [all.seeping(m), all.coming(m)];
+    const shape = { kind: "box", x: m.x - m.w / 2, y: m.y, w: m.w, h: PRINT_H } as const;
+    if (out) omens(ctx, th, [{ side: m.side, t: out, shape }], side);
+    if (through) omens(ctx, th, [{ side: other(m.side), t: through, shape }], side);
   }
   for (const m of all.all) printed(ctx, th, m, m.side === side, time);
 });
@@ -384,16 +431,54 @@ draws<Pad>("pad", (p, { ctx, th }) => {
 
 // --- presses ----------------------------------------------------------------------------------------------------------
 
-/** Points along the bottom of the rubber. */
-function teeth(ctx: Ctx, w: number, y: number, out: number): void {
+/** The rubber, from well up behind the brass. Flat along the bottom, until the points of it come out. */
+function teeth(ctx: Ctx, w: number, out: number): void {
   const n = Math.max(4, Math.round(w / 17));
-  ctx.moveTo(-w / 2, y - out);
+  const [flat, root] = [-7, -7 - 2 * out];
+  ctx.moveTo(-w / 2, -RUBBER - 9);
+  ctx.lineTo(-w / 2, root);
   for (let i = 0; i < n; i++) {
-    ctx.lineTo(-w / 2 + ((i + 0.5) * w) / n, y);
-    ctx.lineTo(-w / 2 + ((i + 1) * w) / n, y - out * 0.55);
+    ctx.lineTo(-w / 2 + ((i + 0.5) * w) / n, flat + (2 - flat) * out);
+    ctx.lineTo(-w / 2 + ((i + 1) * w) / n, root);
   }
-  ctx.lineTo(w / 2, y - out);
+  ctx.lineTo(w / 2, -RUBBER - 9);
   ctx.closePath();
+}
+
+/** What is different about this one. They have all been here a long time, and each has had its own accidents. */
+function worn(ctx: Ctx, w: number, n: number): void {
+  const [a, b] = [hash(n * 1.9), hash(n * 3.3)];
+  const top = -HEAD + 12;
+  // Which press it is. Nobody has been able to read that for years.
+  if (a < 0.6) {
+    const px = (b - 0.5) * w * 0.4;
+    ctx.beginPath();
+    cut(ctx, box(px - 17, top, 34, 15), 0.7, n);
+    ink(ctx, mix(BRASS, INK, 0.12), 0.5);
+    ctx.fillStyle = css(INK, 0.42);
+    for (let i = 0; i < 3; i++) ctx.fillRect(px - 11 + i * 8, top + 4 + (i % 2), 4.5, 6 * (0.5 + 0.5 * hash(n + i)));
+  }
+  // Old ink, that ran up it.
+  if (b > 0.3) {
+    const side = a > 0.5 ? 1 : -1;
+    ctx.fillStyle = css(mix(BLOOD, INK, 0.6), 0.5);
+    ctx.beginPath();
+    ctx.moveTo(side * w * 0.5, -RUBBER);
+    ctx.lineTo(side * w * 0.5, -HEAD + 10 + 16 * b);
+    ctx.lineTo(side * w * 0.44, -RUBBER - 18 * a - 8);
+    ctx.lineTo(side * w * (0.4 - 0.1 * b), -RUBBER - 16);
+    ctx.lineTo(side * w * 0.3, -RUBBER);
+    ctx.fill();
+  }
+  ctx.strokeStyle = css(INK, 0.26);
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  for (let i = 0; i < 3; i++) {
+    const y = top + 5 + i * 9;
+    ctx.moveTo(-w / 2, y);
+    ctx.quadraticCurveTo((a - 0.5) * w, y + (b - 0.5) * 11, w / 2, y + 2);
+  }
+  ctx.stroke();
 }
 
 /** Card folded to and fro, that opens out as the press comes down. However long it is there is the same number of folds in it. */
@@ -422,12 +507,15 @@ draws<Press>("press", (p, { ctx, th, alpha, here, time }) => {
     omens(ctx, th, [{ side: here ? "both" : "front", t: p.warned, shape: { kind: "box", x: x - w / 2, y: top, w, h: to - top } }], "back");
   if (p.print) printed(ctx, th, p.print, here, time);
   const shaft = Math.min(30, w * 0.24);
+  const n = Math.round(x * 0.13 + to * 0.7);
+  // One corner or the other has been knocked off it.
+  const [chipL, chipR] = hash(n) > 0.5 ? [13, 13 + 15 * hash(n + 1)] : [13 + 15 * hash(n + 2), 13];
   // The head of it, about the middle of its bottom edge.
   const block = () => {
     ctx.moveTo(-w / 2, -RUBBER);
     ctx.lineTo(-w / 2, -HEAD + 14);
-    ctx.lineTo(-w / 2 + 13, -HEAD);
-    ctx.lineTo(w / 2 - 13, -HEAD);
+    ctx.lineTo(-w / 2 + chipL, -HEAD);
+    ctx.lineTo(w / 2 - chipR, -HEAD);
     ctx.lineTo(w / 2, -HEAD + 14);
     ctx.lineTo(w / 2, -RUBBER);
     ctx.closePath();
@@ -435,20 +523,31 @@ draws<Press>("press", (p, { ctx, th, alpha, here, time }) => {
   ctx.save();
   if (!here) {
     ctx.translate(x, y);
-    const wide = p.plan.pleated ? w - 12 : shaft;
+    const wide = p.pleated ? w - 12 : shaft;
     cutline(ctx, () => (ctx.rect(-wide / 2, roof - y, wide, y - roof - HEAD), block()), th);
     ctx.restore();
     return;
   }
-  if (p.plan.pleated) pleats(ctx, x, roof, y - HEAD - roof, w - 12, mix(th.slab, BONE, 0.42));
+  if (p.pleated) pleats(ctx, x, roof, y - HEAD - roof, w - 12, mix(th.slab, BONE, 0.42));
   // The post it is on, and a collar where that comes out.
   ctx.fillStyle = SHADE;
-  if (!p.plan.pleated) ctx.fillRect(x - shaft / 2 + 9, roof, shaft, y - HEAD - roof + 14);
+  if (!p.pleated) ctx.fillRect(x - shaft / 2 + 9, roof, shaft, y - HEAD - roof + 14);
   ctx.beginPath();
-  cut(ctx, box(x - shaft / 2, roof - 2, shaft, y - HEAD - roof + 6), 0.6, x);
-  ink(ctx, mix(WOOD, th.slab, 0.3), 0.5);
+  cut(ctx, box(x - shaft / 2, roof - 2, shaft, y - HEAD - roof + 6), 1.7, n);
+  ink(ctx, mix(WOOD, th.slab, 0.2 + 0.2 * hash(n + 5)), 0.5);
   ctx.fillStyle = css(BONE, 0.3);
   ctx.fillRect(x - shaft / 2 + 3, roof, 3, y - HEAD - roof);
+  // String round some of them, where they were getting loose.
+  if (hash(n + 6) > 0.4) {
+    ctx.strokeStyle = css(mix(INK, WOOD, 0.3));
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    for (let i = 0; i < 5; i++) {
+      ctx.moveTo(x - shaft / 2 - 1.5, y - HEAD - 13 - i * 5);
+      ctx.lineTo(x + shaft / 2 + 1.5, y - HEAD - 16 - i * 5);
+    }
+    ctx.stroke();
+  }
   ctx.beginPath();
   cut(ctx, box(x - shaft * 0.95, roof - 2, shaft * 1.9, 14), 0.8, x + 2);
   ink(ctx, BRASS, 0.4);
@@ -462,11 +561,10 @@ draws<Press>("press", (p, { ctx, th, alpha, here, time }) => {
   ctx.fillStyle = SHADE;
   ctx.fill();
   ctx.restore();
-  // The rubber is only out when it means it.
-  const out = p.coming || p.since < 0.5 ? 1 : Math.min(1, p.warned * 3);
+  // The red is only out when it means it. The rest of the time it is a flat piece of old rubber.
   ctx.beginPath();
-  teeth(ctx, w - 12, -RUBBER + 4 + (RUBBER - 4) * out + 2, 8 + 6 * out);
-  ink(ctx, mix(BLOOD, RED, out), 0.3);
+  teeth(ctx, w - 12, p.bared);
+  ink(ctx, mix(mix(BLOOD, INK, 0.55), RED, p.bared), 0.3);
   ctx.beginPath();
   block();
   ink(ctx, mix(WOOD, th.slab, 0.24), 0.5);
@@ -474,8 +572,13 @@ draws<Press>("press", (p, { ctx, th, alpha, here, time }) => {
   ctx.clip();
   ctx.fillStyle = css(BONE, 0.24);
   ctx.fillRect(-w / 2, -HEAD, w, 8);
+  worn(ctx, w, n);
   ctx.beginPath();
-  ctx.rect(w * 0.22, -HEAD, w, HEAD);
+  ctx.moveTo(w * (0.18 + 0.12 * hash(n + 7)), -HEAD);
+  ctx.lineTo(w, -HEAD);
+  ctx.lineTo(w, 0);
+  ctx.lineTo(w * 0.36, 0);
+  ctx.closePath();
   inkOver(ctx, "shade", 0.6);
   // Bound in brass, like him.
   ctx.beginPath();

@@ -16,6 +16,8 @@ export const PEELS = 1.1;
  */
 export class Print {
   readonly leaf: Leaf;
+  /** Which it is, so that no two come out the same. */
+  readonly n: number;
   /** 1 as it is printed, and dry at 0. */
   wet = 1;
   /** How much of it has come off the page, 0 to 1. */
@@ -32,6 +34,7 @@ export class Print {
     readonly w: number,
     readonly side: Where
   ) {
+    this.n = Math.round(x * 0.37 + y * 1.7);
     this.leaf = { ...slab("print", "here", false, x - w / 2, y, w, PRINT_H), side, bare: true };
   }
 

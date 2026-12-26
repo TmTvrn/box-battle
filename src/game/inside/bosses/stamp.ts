@@ -25,12 +25,21 @@ const WIDE = 192;
 const ABOVE = 300;
 /** Seconds that he takes to come down from anywhere. */
 const FALL = 0.15;
-/** The four places that he marches over, and which beats he puts his foot down on: left, right, nothing, right. */
-const PACES = [155, 385, 615, 845] as const;
-const MARCH = [0, 1, 3, 4] as const;
-/** How fast the floor goes when he has it turned round, and when he only leaves it running. */
-const RETURN = 250;
+/** One pace of his along the floor. */
+const PACE = 230;
+/** How fast the floor goes when he has it turned round, and how much faster with every blow; and when he only leaves it running. */
+const RETURN = 220;
+const HASTE = 55;
 const DRIFT = 95;
+/** And when there are steps to be taken along on it. */
+const SORTS = 215;
+/** Seconds of amber before what he has left behind him is wet. */
+const SEEPS = 0.5;
+/** How many times he can be hit, sitting down, before he has had enough of it and gets up. */
+const PATIENCE = 5;
+
+/** All along the floor, as deep as the ink will be. */
+const FLOODED = { kind: "box", x: L, y: FLOOR_Y - SPILL_H, w: R - L, h: SPILL_H } as const;
 
 const within = (x: number): number => Math.max(L + HALF + 8, Math.min(R - HALF - 8, x));
 
@@ -42,8 +51,8 @@ export class Stamp extends Boss<StampPose> {
   readonly id = "stamp";
   readonly name = "THE STAMP";
   readonly bars = 3;
-  readonly each = 22;
-  readonly pose: StampPose = { ...FIGURE, pressed: 0, inked: 1 };
+  readonly each = 25;
+  readonly pose: StampPose = { ...FIGURE, pressed: 0, inked: 1, sharp: 0 };
   private floor: Belt[] = [];
   private prints!: Prints;
   private spill!: Spill;
@@ -51,13 +60,16 @@ export class Stamp extends Boss<StampPose> {
   /** The red of him is on its way down. */
   private coming = false;
   private pressTo = 0;
-  /** How fast the floor in front ought to be going. The one behind goes the other way. */
+  /** How fast the floor in front ought to be going. The one behind goes the other way, unless he has had it off its rollers. */
   private turnTo = 0;
+  private both = false;
   /** What he has done since he last inked himself, and what the last of those was. */
   private done = 0;
   private last = "";
-  /** He is sitting on something he hasn't let go of yet. */
-  private under: Side | null = null;
+  /** What you have had from him already. Anything that you haven't comes first. */
+  private had = new Set<string>();
+  /** He is sitting on something he hasn't let go of yet, on this side or on both. */
+  private under: Omen["side"] | null = null;
 
   body(side: Side): Part[] {
     if (!on(this.pose.side, side)) return [];
@@ -89,11 +101,13 @@ export class Stamp extends Boss<StampPose> {
     page.leaves = [...page.leaves.filter((s) => !s.bare), ...this.floor.flatMap((b) => b.leaves)];
     page.refresh();
     [this.x, this.y] = [680, SITS];
-    Object.assign(this.pose, { side: "front", pressed: 0, inked: 1, face: -1, open: 1, cap: undefined });
+    Object.assign(this.pose, { side: "front", pressed: 0, inked: 1, sharp: 0, face: -1, open: 1, cap: undefined });
     this.coming = false;
     this.pressTo = this.turnTo = this.done = 0;
     this.last = "";
+    this.had.clear();
     this.under = null;
+    this.both = false;
   }
 
   /** He lands, and there is something on his floor. He goes to have a look at it, and it hasn't got a stamp on. */
@@ -131,104 +145,132 @@ export class Stamp extends Boss<StampPose> {
       if (this.done >= 3) {
         yield* this.ink();
         // As full as that, he can't put himself down anywhere without some of it going somewhere.
-        if (s) yield* this.flood();
+        if (s === 1) yield* this.flood();
+        if (s > 1) yield* this.sorting();
         this.done = 0;
         this.last = "";
       } else {
         const ways = [this.slam, this.march, ...(s ? [this.sendBack, this.upstairs] : [])];
-        const open = ways.filter((w) => w.name !== this.last);
+        const fresh = ways.filter((w) => !this.had.has(w.name));
+        const open = fresh.length && s ? fresh : ways.filter((w) => w.name !== this.last);
         const next = open[Math.floor(this.dice.roll() * open.length)];
         this.last = next.name;
+        this.had.add(next.name);
         yield* next.call(this);
         this.done++;
         this.pose.inked = Math.max(0, 1 - this.done / 3);
       }
-      if (this.stage > 1) this.turnTo = this.turnTo > 0 ? -DRIFT : DRIFT;
-      yield* this.rest(0.45);
+      if (this.stage > 1) yield* this.turnFloor(this.turnTo > 0 ? -DRIFT : DRIFT);
+      else yield* this.rest(0.35);
     }
   }
 
   // --- what he does -------------------------------------------------------------------------------------------------
 
-  /** Over you, and down on you. When he is down to his last he does it again, on wherever you went. */
+  /**
+   * Over you, and down on you, in the hole that the band has left for him. Once he has lost a section he does it again on
+   * wherever you went, and that time it goes right through the page.
+   */
   private *slam(): Script {
-    const again = this.stage > 1 ? 2 : 1;
-    for (let i = 0; i < again; i++) {
+    const times = this.stage ? 2 : 1;
+    for (let i = 0; i < times; i++) {
+      const warned = (i ? 0.62 : 0.6) / this.tempo;
       yield* this.up();
       this.pose.side = this.g.inside.page.side;
-      yield* this.follow(ABOVE, 0.45);
+      const s = audio.band.untilGap(0.45 / this.tempo + warned + FALL) - FALL - warned;
+      yield* this.follow(ABOVE, s * this.tempo);
       const x = within(this.g.player.x);
       const from = this.x;
-      yield* this.toBeat([this.column(x, ABOVE)], i ? 0.42 : 0.55, this.pose.side, (u) => {
+      if (i) this.pose.side = "both";
+      audio.inside.stampSlam(x, warned);
+      yield* this.warn([this.column(x, ABOVE)], warned * this.tempo, this.pose.side, (u) => {
         this.x = from + (x - from) * smooth(Math.min(1, u * 2.4));
         this.rear(u, ABOVE);
       });
+      this.pose.tilt = 0;
       yield* this.down(SITS);
-      this.under = this.pose.side as Side;
-      yield* this.sit(i < again - 1 ? 0.35 : 1.8);
+      this.under = this.pose.side;
+      yield* this.sit(i < times - 1 ? 0.35 : this.stage ? 1.15 : 1.4);
     }
     yield* this.up();
   }
 
-  /** Along the floor, one foot in front and one behind, with all of it shown before the first of them comes down. */
+  /**
+   * Left, right, and both feet together, where you are, in the hole in the bar. All of it is shown before the first of them comes
+   * down. Later on there is an about turn, and he comes back.
+   */
   private *march(): Script {
-    const { player: p, inside } = this.g;
-    // From the far end, towards you.
-    const paces = p.x > 500 ? [...PACES] : [...PACES].reverse();
-    const n = this.stage > 1 ? 4 : 3;
-    const yours = paces.reduce((k, x, i) => (Math.abs(x - p.x) < Math.abs(paces[k] - p.x) ? i : k), 0);
-    const foot = (i: number): Side => ((i - yours) % 2 ? other(inside.page.side) : inside.page.side);
-    const sides = paces.map((_, i) => foot(i));
+    const { band } = audio;
+    const beat = band.beatLength;
     yield* this.up();
-    this.pose.side = sides[0];
-    this.pose.face = Math.sign(paces[1] - paces[0]);
-    yield* glide(this, paces[0], 520, 0.5 / this.tempo);
-    const beat = audio.band.beatLength / this.tempo;
-    const due = MARCH.map((b) => audio.band.untilBeat(1.3 / this.tempo) + b * beat);
-    const all = paces.slice(0, n).map((x, i): Omen => ({ side: sides[i], t: 0, shape: this.column(x, 520) }));
-    this.omens.push(...all);
-    audio.inside.stampSlam(paces[0], due[0]);
+    const passes = this.stage ? 2 : 1;
+    // When the last foot of the first pass comes down, from now.
     let clock = 0;
-    const tick = () => {
-      clock += DT;
-      all.forEach((o, i) => (o.t = Math.min(1, clock / due[i])));
-    };
-    for (let i = 0; i < n; i++) {
-      const [x, y] = [this.x, this.y];
-      const lean = (i % 2 ? 1 : -1) * 0.13;
-      if (i) {
-        this.pressTo = 0;
-        this.leave();
-        this.pose.side = sides[i];
-        this.squash(0.86, 1.18);
-        audio.player.jump(true);
+    let due = band.untilGap((this.stage ? 1.5 : 1.25) / this.tempo + beat * 2);
+    for (let k = 0; k < passes; k++) {
+      const paces = this.paces();
+      if (k) due += band.untilGap(due - clock + beat * 4.2) - (due - clock);
+      const at = paces.map((_, i) => due - (paces.length - 1 - i) * beat);
+      const began = clock;
+      const all = paces.map(({ x, side }): Omen => ({ side, t: 0, shape: this.column(x, 520) }));
+      this.omens.push(...all);
+      this.pose.face = Math.sign(paces[1].x - paces[0].x) || 1;
+      audio.inside.stampSlam(paces[0].x, at[0] - clock);
+      const tick = () => {
+        clock += DT;
+        all.forEach((o, i) => (o.t = Math.min(1, (clock - began) / (at[i] - began))));
+      };
+      for (const [i, pace] of paces.entries()) {
+        const [x, y] = [this.x, this.y];
+        const lean = (i % 2 ? 1 : -1) * 0.13;
+        if (i || k) {
+          this.pressTo = 0;
+          this.leave();
+          this.squash(0.86, 1.18);
+          audio.player.jump(true);
+        }
+        this.pose.side = pace.side;
+        yield* over(Math.max(0.1, at[i] - clock - FALL), (u) => {
+          tick();
+          const go = smooth(Math.min(1, u * 1.5));
+          this.x = x + (pace.x - x) * go;
+          this.y = y + (500 - y) * Math.sin((Math.min(1, u * 1.4) * Math.PI) / 2);
+          this.pose.tilt = lean * Math.sin(go * Math.PI);
+          this.pose.wind = u;
+        });
+        this.pose.wind = this.pose.tilt = 0;
+        this.coming = true;
+        this.squash(0.84, 1.2);
+        const top = this.y;
+        yield* over(FALL, (u) => {
+          tick();
+          this.y = top + (SITS - top) * u * u;
+        });
+        this.omens = this.omens.filter((o) => o !== all[i]);
+        this.landed(i === 2 ? 1 : 0.75);
+        this.under = pace.side;
+        yield;
+        clock += DT;
+        this.coming = false;
       }
-      yield* over(Math.max(0.1, due[i] - clock - FALL), (u) => {
-        tick();
-        const k = smooth(Math.min(1, u * 1.5));
-        this.x = x + (paces[i] - x) * k;
-        this.y = y + (500 - y) * Math.sin((Math.min(1, u * 1.4) * Math.PI) / 2);
-        this.pose.tilt = lean * Math.sin(k * Math.PI);
-        this.pose.wind = u;
-      });
-      this.pose.wind = this.pose.tilt = 0;
-      this.coming = true;
-      this.squash(0.84, 1.2);
-      const top = this.y;
-      yield* over(FALL, (u) => {
-        tick();
-        this.y = top + (SITS - top) * u * u;
-      });
-      this.omens = this.omens.filter((o) => o !== all[i]);
-      this.landed(0.8);
-      this.under = sides[i];
-      yield;
-      clock += DT;
-      this.coming = false;
     }
     // At ease.
-    yield* this.sit(1.8);
+    yield* this.sit(this.stage ? 1.15 : 1.4);
     yield* this.up();
+  }
+
+  /** Where he will put his feet: from whichever way there is more room, as far as you. The last of them is both at once. */
+  private paces(): { x: number; side: Omen["side"] }[] {
+    const { player: p, inside } = this.g;
+    const yours = inside.page.side;
+    const x = within(p.x);
+    const way = x < 500 ? 1 : -1;
+    const long = Math.min(PACE, (way > 0 ? within(R) - x : x - within(L)) / 2);
+    return [
+      { x: x + way * long * 2, side: yours },
+      { x: x + way * long, side: other(yours) },
+      { x, side: "both" },
+    ];
   }
 
   /** On to the pad, with great dignity, and with his eye shut. It is as well not to watch. */
@@ -248,7 +290,7 @@ export class Stamp extends Boss<StampPose> {
       pad.pressed = 1;
       this.squash(1.1, 0.88);
       audio.inside.ink(this.x);
-      yield* over(0.62 / this.tempo, (u) => {
+      yield* over(0.52 / this.tempo, (u) => {
         pose.inked = Math.max(pose.inked, (i + u) / 3);
         // Well into the corners.
         pose.tilt = (i % 2 ? -1 : 1) * 0.07 * Math.sin(u * Math.PI);
@@ -265,64 +307,98 @@ export class Stamp extends Boss<StampPose> {
     yield* pad.rise(false, 0.2);
   }
 
-  /** Dripping. All along the floor, on both sides of it: anywhere that has been printed is dry. */
+  /** Dripping. All along the floor, on both sides of it: anywhere that has been printed is dry, and so is the air. */
   private *flood(): Script {
-    const { pose } = this;
-    pose.side = "both";
-    const times = this.stage > 1 ? 2 : 1;
-    for (let i = 0; i < times; i++) {
-      const high = i ? 560 : 330;
-      const x = i ? this.x : 500;
-      const [x0, y0] = [this.x, this.y];
-      if (i) this.pressTo = 0;
-      const strip = { kind: "box", x: L, y: FLOOR_Y - SPILL_H, w: R - L, h: SPILL_H } as const;
-      if (!i) yield* glide(this, x, high, 0.5 / this.tempo);
-      yield* this.toBeat([strip, this.column(x, high)], i ? 1 : 1.35, "both", (u) => {
-        const k = i ? smooth(Math.min(1, u * 1.6)) : 1;
-        this.x = x0 + (x - x0) * (i ? k : 1);
-        this.rear(u, i ? y0 + (high - y0) * k : high);
-      });
-      yield* this.down(SITS);
-      this.spill.burst(this.x);
-      audio.inside.ink(this.x);
-      this.g.fx.shake(17, 0, 1);
-      pose.inked = 0.5 - 0.3 * i;
-    }
+    const high = 330;
+    this.pose.side = "both";
+    yield* glide(this, 500, high, 0.5 / this.tempo);
+    yield* this.toBeat([FLOODED, this.column(500, high)], 1.75, "both", (u) => this.rear(u, high));
+    yield* this.down(SITS);
+    this.spill.burst(this.x);
+    audio.inside.ink(this.x);
+    this.g.fx.shake(17, 0, 1);
+    this.pose.inked = 0.5;
     this.under = this.g.inside.page.side;
-    yield* this.sit(1.5);
+    yield* this.sit(1.3);
     yield* this.up();
   }
 
-  /** Return to sender. He goes and stands at one end of the floor, and has it bring you to him. Behind, it takes away whatever he puts on it. */
+  /**
+   * Return to sender. He goes and stands at one end of the floor and has it bring you to him, on both sides of the page, and faster
+   * every time. When he comes down it is on both sides as well. In the air it hasn't got hold of you.
+   */
   private *sendBack(): Script {
-    const { player: p, inside } = this.g;
+    const { player: p } = this.g;
     const { pose } = this;
     const way = p.x > 500 ? -1 : 1;
     const end = 500 + way * (460 - HALF - 12);
     yield* this.hop((this.x + end) / 2, 0.3, 110);
+    pose.side = "both";
     yield* this.hop(end, 0.34, 130);
     pose.face = -way;
     // That way.
     this.squash(0.88, 1.16);
-    yield* over(0.24 / this.tempo, (u) => (pose.tilt = way * 0.24 * smooth(u)));
-    const yours = way * (inside.page.side === "front" ? 1 : -1);
-    this.turnTo = yours * RETURN;
+    this.shiverTo = 1;
+    yield* over(0.4 / this.tempo, (u) => (pose.tilt = way * 0.24 * smooth(u)));
     this.pressTo = 1;
     audio.inside.knock(this.x);
     yield* over(0.18, (u) => (pose.tilt = way * 0.24 * (1 - u)));
-    yield* this.rest(0.3);
-    const times = this.stage > 1 ? 4 : 3;
-    for (let i = 0; i < times; i++) {
+    this.shiverTo = 0;
+    this.both = true;
+    for (let i = 0; i < 3; i++) {
+      this.turnTo = way * (RETURN + HASTE * i) * this.tempo;
       const [y0, high] = [this.y, SITS - 250];
       this.pressTo = 0;
       this.leave();
-      pose.side = inside.page.side;
-      yield* this.toBeat([this.column(end, high)], 0.95, pose.side, (u) => this.rear(u, y0 + (high - y0) * smooth(Math.min(1, u * 2.2))));
+      yield* this.toBeat([this.column(end, high)], 1, "both", (u) => this.rear(u, y0 + (high - y0) * smooth(Math.min(1, u * 2.2))));
       yield* this.down(SITS);
-      this.under = pose.side;
-      yield* this.sit(i < times - 1 ? 0.4 : 0);
+      this.under = "both";
+      yield* this.sit(i < 2 ? 0.4 : 0);
     }
     this.turnTo = 0;
+    yield* this.sit(1.05);
+    this.both = false;
+    yield* this.up();
+  }
+
+  /**
+   * The sorting. The floor runs, and he stands at the end of it and prints: one after another they go by, and dry on the way, and
+   * what has gone through the page goes by the other way. Then he spills the lot, and it is as well to be on one of them.
+   */
+  private *sorting(): Script {
+    const { inside } = this.g;
+    const { pose } = this;
+    const way = this.x > 500 ? 1 : -1;
+    const end = 500 + way * (460 - HALF - 12);
+    const side = (pose.side = inside.page.side);
+    yield* this.up();
+    yield* this.turnFloor(way * (side === "front" ? -1 : 1) * SORTS);
+    for (let i = 0; i < 3; i++) {
+      const high = SITS - 230;
+      const [x0, y0] = [this.x, this.y];
+      yield* this.toBeat([this.column(end, high)], i ? 0.95 : 0.8, side, (u) => {
+        const k = smooth(Math.min(1, u * 1.9));
+        this.x = x0 + (end - x0) * k;
+        this.rear(u, y0 + (high - y0) * k);
+      });
+      yield* this.down(SITS, 0.7);
+      this.prints.add(end, FLOOR_Y - PRINT_H, WIDE, side, { seeps: 0.4, wets: 0.7, lasts: 5, soaks: 0.95, rides: true });
+      yield* this.rest(0.14);
+      this.pressTo = 0;
+    }
+    pose.side = "both";
+    const [x0, y0] = [this.x, this.y];
+    yield* this.toBeat([FLOODED, this.column(end, 330)], 1.75, "both", (u) => {
+      this.x = x0 + (end - x0) * u;
+      this.rear(u, y0 + (330 - y0) * smooth(Math.min(1, u * 2)));
+    });
+    yield* this.down(SITS);
+    this.spill.burst(this.x, 1);
+    audio.inside.ink(this.x);
+    this.g.fx.shake(17, 0, 1);
+    pose.inked = 0.3;
+    yield* this.rest(1);
+    yield* this.turnFloor(0);
     yield* this.sit(1.4);
     yield* this.up();
   }
@@ -341,21 +417,33 @@ export class Stamp extends Boss<StampPose> {
       const shape = { kind: "box", x: x - HALF, y: high + FOOT, w: HALF * 2, h: top + PRINT_H - high - FOOT } as const;
       yield* this.toBeat([shape], 0.4, side, (u) => this.rear(u, high));
       yield* this.down(top - FOOT, 0.6);
-      prints.add(x, top, WIDE, side, { wets: 0.9, lasts: 9.5, soaks: 1.6 });
+      prints.add(x, top, WIDE, side, { seeps: 0.45, wets: 0.6, lasts: 9.5, soaks: 1.1 });
       yield* this.rest(0.1);
       this.pressTo = 0;
     }
-    // Nose in the air.
+    // Nose in the air. And while he is up there he has the floor done.
     const x = 500 + way * 90;
     yield* glide(this, x, 262, 0.45 / this.tempo);
     pose.side = "both";
     pose.face = way;
     pose.open = 0.3;
     this.squash(1.1, 0.9);
-    yield* over(4.4 / this.tempo, (u) => {
-      this.y = 262 + Math.sin(u * 17) * 7;
-      pose.tilt = way * (0.12 + 0.05 * Math.sin(u * 9));
-    });
+    const bob = (t: number) => {
+      this.y = 262 + Math.sin(t * 4) * 7;
+      pose.tilt = way * (0.12 + 0.05 * Math.sin(t * 2));
+    };
+    audio.inside.stampSlam(x, 2.1 / this.tempo);
+    let t = 0;
+    yield* this.warn([FLOODED], 2.1, "both", () => bob((t += DT)));
+    // From the far end, towards the bottom of the stairs: it is those or nothing.
+    this.spill.burst(500 + way * 460, 1.15, 0.5);
+    audio.inside.ink(x);
+    const until = t + 1.9;
+    // For as long as there is somebody up there with him, he stays and is hit.
+    while (t < until || (p.y < 700 && t < until + 1.2)) {
+      bob((t += DT));
+      yield;
+    }
     pose.tilt = 0;
     pose.open = 1;
     pose.side = inside.page.side;
@@ -413,28 +501,41 @@ export class Stamp extends Boss<StampPose> {
     if (!s) return;
     this.pose.open = 0.45;
     const n = Math.max(1, Math.round(s / 0.5));
-    for (let i = 0; i < n; i++) {
+    const had = this.hp;
+    for (let i = 0; i < n && had - this.hp < PATIENCE; i++) {
       yield* this.rest(s / n);
       if (n > 1) this.squash(1.05, 0.94);
     }
     this.pose.open = 1;
   }
 
-  /** Off it. It is as wet as it will ever be. */
+  /** Off it. It comes out from under him, amber first, and then it is as wet as it will ever be. */
   private leave(): void {
-    if (!this.under) return;
-    const lasts = this.stage > 1 ? 4.5 : 6;
-    this.prints.add(this.x, FLOOR_Y - PRINT_H, WIDE, this.under, { wets: 1.25, lasts, soaks: 1.7, rides: true });
+    const { under } = this;
+    if (!under) return;
+    const o = { seeps: SEEPS / this.tempo, wets: 1.25, lasts: this.stage > 1 ? 4.5 : 6, rides: true };
+    if (under === "both") for (const side of ["front", "back"] as const) this.prints.add(this.x, FLOOR_Y - PRINT_H, WIDE, side, o);
+    else this.prints.add(this.x, FLOOR_Y - PRINT_H, WIDE, under, { ...o, soaks: 1.7 });
     this.under = null;
   }
+
+  /** The floor is going to go this fast instead. The slats of it shiver first. */
+  private *turnFloor(v: number): Script {
+    this.shiverTo = 1;
+    audio.inside.knock(500);
+    yield* this.rest(0.5);
+    this.shiverTo = 0;
+    this.turnTo = v;
+  }
+  private shiverTo = 0;
 
   /** Off the floor, if that is where he is. */
   private *up(): Script {
     this.pressTo = 0;
     if (this.y < SITS - 40) return;
     this.squash(1.14, 0.82);
-    yield* this.rest(0.12);
     this.leave();
+    yield* this.rest(0.18);
     this.squash(0.84, 1.22);
     audio.player.jump(true);
     yield* glide(this, this.x, SITS - 200, 0.26 / this.tempo);
@@ -444,8 +545,8 @@ export class Stamp extends Boss<StampPose> {
   private *hop(x: number, s: number, high: number, y = SITS): Script {
     this.pressTo = 0;
     this.squash(1.14, 0.84);
-    yield* this.rest(0.1);
     this.leave();
+    yield* this.rest(0.14);
     this.squash(0.88, 1.16);
     const way = Math.sign(x - this.x);
     const { pose } = this;
@@ -461,9 +562,11 @@ export class Stamp extends Boss<StampPose> {
   protected *sag(s: number): Script {
     const { pose } = this;
     this.coming = false;
-    this.pressTo = this.turnTo = 0;
+    this.pressTo = this.turnTo = this.shiverTo = 0;
+    this.both = false;
     this.under = null;
     this.prints.blot();
+    this.spill.stop();
     pose.side = "both";
     pose.open = 1.3;
     this.pad.up = 0;
@@ -546,7 +649,8 @@ export class Stamp extends Boss<StampPose> {
   quiet(): void {
     super.quiet();
     this.coming = false;
-    this.turnTo = 0;
+    this.turnTo = this.shiverTo = 0;
+    this.spill.stop();
     for (const b of this.floor) b.v = 0;
     const { page } = this.g.inside;
     const mine = this.prints.all.map((m) => m.leaf);
@@ -558,7 +662,13 @@ export class Stamp extends Boss<StampPose> {
   protected hold(dt: number): void {
     const { pose, g } = this;
     pose.pressed += (this.pressTo - pose.pressed) * (1 - Math.exp(-(this.pressTo ? 26 : 13) * dt));
-    this.floor.forEach((b, i) => (b.v += ((i ? -1 : 1) * this.turnTo - b.v) * (1 - Math.exp(-5 * dt))));
+    // The points only come out when he means it, and go in again as soon as he is down.
+    const sharp = this.coming ? 1 : Math.max(0, Math.min(1, (pose.wind - 0.45) * 3));
+    pose.sharp = sharp + ((pose.sharp ?? 0) - sharp) * (sharp ? 0 : Math.exp(-22 * dt));
+    for (const [i, b] of this.floor.entries()) {
+      b.v += ((i && !this.both ? -1 : 1) * this.turnTo - b.v) * (1 - Math.exp(-5 * dt));
+      b.shiver += (this.shiverTo - b.shiver) * (1 - Math.exp(-14 * dt));
+    }
     if (!this.coming && !pose.wind && !this.reeling && pose.open > 0.35) pose.face = Math.sign(g.player.x - this.x) || pose.face;
   }
 

@@ -7,14 +7,30 @@ import type { Ctx } from "@/art/paper/pen";
 import { plain, printed } from "@/art/scenery/cutouts/backing";
 import { card, inside } from "@/art/scenery/cutouts/card";
 import { aisle, farEnd, label, letter, parcel, sack, tallWindow, type Aisle } from "@/art/scenery/cutouts/post";
+import { blob } from "@/art/paper/edges";
+import { halo } from "@/art/paper/halo";
 import { hung } from "@/art/scenery/hanging/onStrings";
 import { type Body } from "@/art/scenery/hanging/shapes";
 import { blank, type Place, type Tones } from "@/art/scenery/place";
-import { INK, css, mix } from "@/game/palette";
+import { BONE, INK, INSIDE, css, mix, type RGB } from "@/game/palette";
 import { SIZE } from "@/game/tuning";
 
 /** Which of the pigeonholes the sun is on: a slant of them, and only down one side. */
 const sunny = (way: number, column: number, row: number): boolean => way > 0 && Math.abs(row + 0.5 - column * 0.9) < 2.1;
+
+/** The end of the aisle: the window, or whatever is where the window was. */
+const end = (sun: Aisle["sunny"], air: RGB): Aisle => ({ eye: [500, 400], wide: 610, sunny: sun, air });
+/** The nearer it is to you the less light gets to it. */
+function shade(q: Ctx, dark: RGB): void {
+  for (const way of [1, -1]) {
+    const x = way > 0 ? 0 : SIZE;
+    const g = q.createLinearGradient(x, 0, x + way * 300, 0);
+    g.addColorStop(0, css(dark, 0.55));
+    g.addColorStop(1, css(dark, 0));
+    q.fillStyle = g;
+    q.fillRect(way > 0 ? 0 : SIZE - 300, 0, 300, SIZE);
+  }
+}
 
 /** Where a label comes away from the rest. */
 const KNOT = [838, 130] as const;
@@ -37,6 +53,7 @@ function cord(q: Ctx, c: Tones, x: number, y: number, top: number, wide = 3): vo
 export const postRoom: Place = {
   dial: null,
   facing: "manila",
+  back: INSIDE.postNight,
   wrap: "xy",
   ways: { mid: "y", near: "y", front: "y", close: null },
   light: {
@@ -52,21 +69,13 @@ export const postRoom: Place = {
   sky(q, c, r) {
     const { th } = c;
     const air = mix(th.haze, th.field, 0.35);
-    const hall: Aisle = { eye: [500, 400], wide: 610, sunny, air };
+    const hall = end(sunny, air);
     const wood = mix(th.field, th.slab, 0.6);
     plain(q, mix(th.field, th.haze, 0.3));
     const half = farEnd(hall);
     tallWindow(q, r, hall.eye[0], half - 34, 60, SIZE + 40, mix(th.haze, th.field, 0.36), mix(th.field, th.slab, 0.34));
     aisle(q, r, { ...c, body: wood, lit: mix(wood, th.haze, 0.6), dim: mix(wood, INK, 0.3) }, hall);
-    // The nearer it is to you the less light gets to it.
-    for (const way of [1, -1]) {
-      const x = way > 0 ? 0 : SIZE;
-      const g = q.createLinearGradient(x, 0, x + way * 300, 0);
-      g.addColorStop(0, css(mix(th.slab, INK, 0.45), 0.55));
-      g.addColorStop(1, css(mix(th.slab, INK, 0.45), 0));
-      q.fillStyle = g;
-      q.fillRect(way > 0 ? 0 : SIZE - 300, 0, 300, SIZE);
-    }
+    shade(q, mix(th.slab, INK, 0.45));
     printed(q, 0.14, 0.24);
   },
   deep: blank,
@@ -113,4 +122,43 @@ export const postRoom: Place = {
   },
   close: blank,
   hanging: () => [hung("mid", ...KNOT, 70, tag(46), 2.4, 900)],
+};
+
+/** Somebody is still working: one hole here and there with a lamp in it. */
+const lamps = (way: number, column: number, row: number): boolean => column > 0 && (row * 5 + column * 3 + (way > 0 ? 4 : 0)) % 11 === 0;
+
+/** The same aisle from behind, and the night shift. Everything has been picked up, and there is a moon. */
+export const nightShift: Place = {
+  ...postRoom,
+  back: undefined,
+  light: { ...postRoom.light!, strength: 0.7 },
+  sky(q, c, r) {
+    const { th } = c;
+    const hall = end(lamps, mix(th.field, th.haze, 0.3));
+    plain(q, mix(th.field, th.wall, 0.3));
+    const half = farEnd(hall);
+    tallWindow(q, r, hall.eye[0], half - 34, 60, SIZE + 40, mix(th.field, th.wall, 0.42), mix(th.field, th.haze, 0.34));
+    // Behind the lead. It is on its way down.
+    const [x, y, size] = [566, 236, 62];
+    halo(q, x, y, size * 3.4, th.haze, 0.42);
+    q.beginPath();
+    blob(q, x, y, size, 2.6, 5);
+    q.fillStyle = css(mix(th.haze, BONE, 0.62));
+    q.fill();
+    q.fillStyle = css(th.haze, 0.5);
+    for (const [dx, dy, s] of [
+      [-18, -14, 15],
+      [20, 6, 10],
+      [-8, 24, 8],
+    ]) {
+      q.beginPath();
+      blob(q, x + dx, y + dy, s, 1.6, dx);
+      q.fill();
+    }
+    aisle(q, r, { ...c, body: mix(th.field, th.slab, 0.3), lit: mix(th.field, th.haze, 0.6), dim: mix(th.wall, INK, 0.2) }, hall);
+    shade(q, mix(th.wall, INK, 0.4));
+    printed(q, 0.14, 0.24);
+  },
+  far: blank,
+  hanging: undefined,
 };

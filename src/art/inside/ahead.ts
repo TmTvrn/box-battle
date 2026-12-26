@@ -1,3 +1,4 @@
+import { seenFrom } from "@/art/scenery/places";
 import { printNext } from "@/art/scenery/prints";
 import type { Game } from "@/game/game";
 import { FACES } from "@/game/inside/faces";
@@ -12,7 +13,9 @@ export function lookAhead(g: Game): void {
     return;
   }
   if (g.inside.room?.plan.id !== "bottom") {
-    printNext([INSIDE.bottom]);
+    // The back of where you are is the next place that you will be.
+    const back = seenFrom(g.backdrop.theme, "back");
+    printNext(back === g.backdrop.theme ? [INSIDE.bottom] : [back, INSIDE.bottom]);
     return;
   }
   const open = FACES.filter((f) => progress.opens(f.rooms[0].id) && !progress.has(f.id));

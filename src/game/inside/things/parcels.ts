@@ -11,8 +11,8 @@ const FALLS = 1100;
 /** Seconds to come to pieces in. */
 const BREAKS = 0.3;
 
-/** One stretch of the way they go: so far along in so many seconds, or a drop, which takes as long as it takes. */
-export type Leg = { dx: number; s: number } | { drop: number };
+/** One stretch of the way they go: so far along in so many seconds, and perhaps up or down as well; or a drop, which takes as long as it takes. */
+export type Leg = { dx: number; dy?: number; s: number } | { drop: number };
 
 export interface ParcelsPlan {
   /** Where the first corner of one is when it sets out, */
@@ -92,7 +92,10 @@ export class Parcels implements Thing {
         // Whatever comes after this, it isn't on a string.
         if (s > 0) p.hung = false;
         y += (FALLS * s * s) / 2;
-      } else x += (l.dx * s) / l.s;
+      } else {
+        x += (l.dx * s) / l.s;
+        y += ((l.dy ?? 0) * s) / l.s;
+      }
       left -= s;
       if (left <= 0) break;
     }
@@ -108,11 +111,14 @@ export class Parcels implements Thing {
 
   bounds(): Box {
     const { x, y, w, h, legs, line } = this.plan;
-    let [x0, x1, y1] = [x, x, y];
+    let [x0, x1, y0, y1] = [x, x, line ?? y, y];
     for (const l of legs) {
       if ("drop" in l) y1 += l.drop;
-      else [x0, x1] = [Math.min(x0, x + l.dx, x0 + l.dx), Math.max(x1, x + l.dx, x1 + l.dx)];
+      else {
+        [x0, x1] = [Math.min(x0, x + l.dx, x0 + l.dx), Math.max(x1, x + l.dx, x1 + l.dx)];
+        [y0, y1] = [y0 + Math.min(0, l.dy ?? 0), y1 + Math.max(0, l.dy ?? 0)];
+      }
     }
-    return { x0: x0 - 30, x1: x1 + w + 30, y0: Math.min(y, line ?? y) - 30, y1: y1 + h + 30 };
+    return { x0: x0 - 30, x1: x1 + w + 30, y0: Math.min(y, y0) - 30, y1: y1 + h + 30 };
   }
 }

@@ -12,6 +12,11 @@ export class Belt implements Thing {
   readonly leaves: Leaf[];
   /** How far it has gone, for drawing. */
   run = 0;
+  /** It is about to go some other way: 0 to 1. The slats of it shiver. */
+  shiver = 0;
+
+  /** The one on the other side of the page, that goes the other way. */
+  over: Belt | null = null;
 
   constructor(
     readonly side: Side,
@@ -35,4 +40,8 @@ export class Belt implements Thing {
 }
 
 /** Both of them, going this fast in front. */
-export const belts = (x: number, y: number, w: number, v: number): Belt[] => [new Belt("front", x, y, w, v), new Belt("back", x, y, w, -v)];
+export function belts(x: number, y: number, w: number, v: number): Belt[] {
+  const [front, back] = [new Belt("front", x, y, w, v), new Belt("back", x, y, w, -v)];
+  [front.over, back.over] = [back, front];
+  return [front, back];
+}

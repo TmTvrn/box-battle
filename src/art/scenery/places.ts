@@ -18,7 +18,7 @@ import { boxBottom } from "./places/boxBottom";
 import { corrugate } from "./places/corrugate";
 import { drawingBoard } from "./places/drawingBoard";
 import { lid } from "./places/lid";
-import { postRoom } from "./places/postRoom";
+import { nightShift, postRoom } from "./places/postRoom";
 import { seam } from "./places/seam";
 import { spill } from "./places/spill";
 import { workbasket } from "./places/workbasket";
@@ -49,7 +49,11 @@ export const PLACES = new Map<Theme, Place>([
   [INSIDE.board, drawingBoard],
   [INSIDE.spill, spill],
   [INSIDE.post, postRoom],
+  [INSIDE.postNight, nightShift],
   [INSIDE.lid, lid],
   [INSIDE.seam, seam],
   [INSIDE.out, meadow],
 ]);
+
+/** What a place looks like from this side of the page. */
+export const seenFrom = (th: Theme, side: "front" | "back"): Theme => (side === "back" && PLACES.get(th)?.back) || th;
