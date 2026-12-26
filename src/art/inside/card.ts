@@ -76,7 +76,7 @@ function openTops(s: Leaf, all: readonly Leaf[]): [number, number][] {
 export function card(ctx: Ctx, th: Theme, leaves: readonly Leaf[], side: Side, v: View): void {
   const { facing } = PLACES.get(th)!;
   const here = leaves.filter((s) => on(s.side, side));
-  const near = (s: Leaf) => seen(v, s.x - 20, s.y - 20, s.w + 40, s.h + 60);
+  const near = (s: Leaf) => !s.own && seen(v, s.x - 20, s.y - 20, s.w + 40, s.h + 60);
   for (const s of leaves) {
     if (on(s.side, side) || !near(s)) continue;
     const tone = sheetTone(th, s.side);

@@ -1,0 +1,139 @@
+import { audio } from "@/audio/audio";
+import type { Box } from "@/engine/shapes";
+import { overlap } from "@/engine/shapes";
+import { SCORE } from "@/audio/score";
+import type { Game } from "@/game/game";
+import { slab } from "@/game/world/ground";
+import type { Leaf } from "../room";
+import { on, type Side, type Where } from "../side";
+import { AWAY } from "./parcels";
+import { PEELS, Print } from "./print";
+import type { Bite, Thing } from "./thing";
+
+/** Seconds to a beat in the post room, which everything here is measured in. */
+const { foot, bpm } = SCORE.post;
+export const BEAT = (foot * 15) / bpm;
+
+/** The parts of one stamp of it, in beats. It lands on the beat. */
+const DOWN = 0.14;
+const STAY = 0.5;
+const RISE = 0.7;
+/** Beats that what it has printed is wet for, from when it landed. */
+const WET = 2;
+/** How tall the head of it is, and the rubber under that. */
+export const HEAD = 58;
+export const RUBBER = 16;
+
+export interface PressPlan {
+  x: number;
+  w: number;
+  side: Where;
+  /** Where the rubber is when it hangs there, and when it is down. */
+  top: number;
+  to: number;
+  /** What its post comes out of. */
+  roof: number;
+  /** Beats from one stamp to the next, and which of them it lands on. */
+  lap: number;
+  beat: number;
+  /** Beats of amber. */
+  warn?: number;
+  /** It leaves something behind. */
+  prints?: boolean;
+}
+
+/** A press. It hangs there, it goes amber as far as it will come, and it stamps, on the beat. Under some of them there is something to stand on, afterwards. */
+export class Press implements Thing {
+  readonly kind = "press";
+  readonly side: Where;
+  readonly leaves: Leaf[];
+  readonly print: Print | null;
+  /** The bottom of the rubber, now and a tick ago. */
+  y: number;
+  py: number;
+  /** How full the amber is, or nothing. */
+  warned = 0;
+  /** Coming down, and what is under it had better not be. */
+  coming = false;
+  /** Seconds since it landed. */
+  since = 9;
+  private readonly head: Leaf;
+  /** Beats that the band was ahead of this room when you came in, so that it all goes on the first of the bar. */
+  private lead: number | null = null;
+
+  constructor(
+    private readonly g: Game,
+    readonly plan: PressPlan
+  ) {
+    const { x, w, side, top } = plan;
+    this.side = side;
+    this.y = this.py = top;
+    this.head = { ...slab("press", "here", true, x - w / 2, top - HEAD, w, HEAD), side, own: true };
+    this.print = plan.prints ? new Print(x, plan.to, w - 8, side) : null;
+    this.leaves = [this.head, ...(this.print ? [this.print.leaf] : [])];
+    this.put(0);
+  }
+
+  update(_: number, t: number): void {
+    if (this.lead === null) {
+      const { cycle, corners } = audio.band;
+      this.lead = cycle === null ? 0 : Math.round(cycle * corners);
+    }
+    this.py = this.y;
+    const was = this.since;
+    this.put(t / BEAT + this.lead);
+    if (this.since < was) this.landed();
+  }
+
+  /** As it is at this beat. */
+  private put(beats: number): void {
+    const { lap, beat, warn = 1.5, top, to, x, w } = this.plan;
+    const b = (((beats - beat) % lap) + lap) % lap;
+    this.since = b * BEAT;
+    const left = lap - b;
+    this.coming = left < DOWN;
+    this.warned = left < warn + DOWN && !this.coming ? 1 - (left - DOWN) / warn : 0;
+    let u = 0;
+    if (this.coming) u = (1 - left / DOWN) ** 2;
+    else if (b < STAY) u = 1;
+    else if (b < STAY + RISE) {
+      const k = (b - STAY) / RISE;
+      u = 1 - k * k * (3 - 2 * k);
+    }
+    // Up a little first.
+    const back = this.warned ? 12 * Math.sin((Math.min(1, this.warned * 1.6) * Math.PI) / 2) : this.coming ? 12 * (1 - u) : 0;
+    this.y = top + (to - top) * u - back;
+    const { head, print } = this;
+    [head.y, head.ty] = [this.y - HEAD, this.y - HEAD];
+    if (!print) return;
+    print.wet = Math.max(0, 1 - b / WET);
+    print.dry = Math.max(0, b - WET) * BEAT;
+    // It is about to be printed again.
+    print.peeled = Math.max(0, 1 - (left * BEAT) / PEELS) * 0.6;
+    print.leaf.x = print.leaf.tx = print.wet <= 0 && !this.coming ? x - w / 2 + 4 : AWAY;
+  }
+
+  private landed(): void {
+    const { g } = this;
+    const { x, w, to } = this.plan;
+    const at = x - g.cam.x;
+    if (at < -40 || at > 1040 || to < g.cam.y || to > g.cam.y + 1040) return;
+    audio.inside.press(at);
+    if (!on(this.side, g.inside.page.side)) return;
+    for (const d of [-1, 1]) g.dust(x + (d * w) / 2, to, 3);
+  }
+
+  /** What of it hurts, or is about to, for anybody who wants to know beforehand. */
+  touch(b: Box, side: Side): Bite | null {
+    if (!on(this.side, side)) return null;
+    const { x, w } = this.plan;
+    const under = { x0: x - w / 2 + 5, x1: x + w / 2 - 5, y0: this.y - RUBBER, y1: this.y + 8 };
+    if ((this.coming || this.since < 0.05) && overlap(b, under)) return { x, y: this.y - 20 };
+    return this.print?.touch(b, side) ?? null;
+  }
+
+  bounds(): Box {
+    const { x, w, roof, to } = this.plan;
+    return { x0: x - w / 2 - 20, x1: x + w / 2 + 20, y0: roof, y1: to + 70 };
+  }
+}

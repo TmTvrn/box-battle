@@ -2,5 +2,6 @@
 import "./common";
 import "./offcuts";
 import "./lid";
+import "./post";
 
 export { drawThing } from "./draws";

@@ -47,7 +47,16 @@ window.makeHand = (skill = 1) => {
       body: ["front", "back"].map((s) => b.body(s).map((q) => ({ ...q }))),
       edges: ["front", "back"].map((s) => (b.reeling ? [] : b.edges(s).map((q) => ({ ...q })))),
       reeling: b.reeling,
-      things: page.things.filter((t) => t.touch).map((t) => ({ t, x: t.x, y: t.y, r: t.r ?? 30, side: t.side })),
+      things: page.things.filter((t) => t.touch && t.y !== undefined).map((t) => ({ t, x: t.x, y: t.y, r: t.r ?? 30, side: t.side })),
+      // Wet ink, and ink that is on its way through the page.
+      wet: page.things.flatMap((t) =>
+        (t.kind === "prints" ? t.all : [])
+          .filter((m) => m.wet > 0 || t.coming(m))
+          .map((m) => {
+            const shape = { kind: "box", x: m.x - m.w / 2, y: m.y, w: m.w, h: 44 };
+            return m.wet > 0 ? { side: m.side, t: 1, shape } : { side: m.side === "front" ? "back" : "front", t: t.coming(m), shape };
+          })
+      ),
     });
     if (seen.length > LATE + 1) seen.shift();
     const now = seen[0];
@@ -55,7 +64,7 @@ window.makeHand = (skill = 1) => {
     const mine = page.side === "back" ? 1 : 0;
     const danger = (x, y, side) => {
       let worst = 0;
-      for (const o of now.omens) if (on(o.side, side)) worst = Math.max(worst, into(o.shape, x, y) * (0.5 + o.t));
+      for (const o of [...now.omens, ...now.wet]) if (on(o.side, side)) worst = Math.max(worst, into(o.shape, x, y) * (0.5 + o.t));
       for (const q of now.edges[side === "back" ? 1 : 0]) {
         const d = from([q.x, q.y], [q.x2 ?? q.x, q.y2 ?? q.y], x, y);
         worst = Math.max(worst, (q.r + 60 - d) * 2);

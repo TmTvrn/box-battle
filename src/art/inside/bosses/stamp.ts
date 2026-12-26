@@ -115,7 +115,10 @@ function pieces(p: StampPose, time: number): { all: Piece[]; eye: Piece } {
   const capRim = kept("cap", CAP, 0.8);
   const tashRim = kept("tash", TASH, 0.5);
   const handleAt = loose(p, place(0, down), 1, 40, -190, 0.3);
-  const headAt = loose(p, place(0, down - p.wind * 3 - 13 * p.hurt), 2, -60, -260, 0.75);
+  const { x: capX, y: capY, a: capA } = p.cap ?? { x: 0, y: 0, a: 0 };
+  // It turns about the middle of itself, and not about his feet.
+  const capped = place(capX, down - p.wind * 3 - 13 * p.hurt + capY - 180, capA).translateSelf(0, 180);
+  const headAt = loose(p, capped, 2, -60, -260, 0.75);
   const tashAt = loose(p, place(0, down + p.wind * 2 + 5 * p.hurt), 3, 110, -170, 0.5);
   const blockPts = through(mirrored(BLOCK), 1.1, 5, 8);
   const redPts = rubber(0);
