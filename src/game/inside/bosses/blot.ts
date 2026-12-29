@@ -358,9 +358,10 @@ export class Blot extends Boss<BlotsPose> {
     this.gape = 0;
     this.red = "round";
     this.become("skull", 0.05);
-    this.sizeTo = 1.5;
-    this.pose.size = 1.4;
-    this.squash(1.3, 1.3);
+    // As far out as the amber was, and no farther.
+    this.sizeTo = 1.2;
+    this.pose.size = 1.05;
+    this.squash(1.1, 1.1);
     this.g.fx.shake(12, 0, 1);
     audio.inside.land(this.seenAt(this.g.inside.page.side).x, 1);
     yield* wait(0.16);
