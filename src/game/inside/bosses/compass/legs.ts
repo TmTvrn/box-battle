@@ -49,6 +49,17 @@ export const upright = (r: number, way: number): number => -DOWN + way * Math.ac
 /** On the needle alone, with the other leg out that way. */
 export const onToe = (x: number, y: number, pencil: number): Stance => ({ x, y: y - LEG, needle: DOWN, pencil, tilt: 0 });
 
+/** Shut, with both points that way, and the rest of her behind them. */
+export const aimed = (x: number, y: number, a: number): Stance => ({ x, y, needle: a + 0.07, pencil: a - 0.07, tilt: a - DOWN });
+
+/** With both feet on a wall, the pencil this far up it and the needle that far, and the rest of her out from it. */
+export function propped(wall: number, high: number, low: number, out: number): Stance {
+  const mid = (high + low) / 2;
+  const hinge = { x: wall + out * Math.sqrt(LEG ** 2 - ((low - high) / 2) ** 2), y: mid };
+  const [needle, pencil] = [low, high].map((y) => towards(hinge, { x: wall, y }));
+  return { ...hinge, needle, pencil, tilt: out * DOWN * 0.86 };
+}
+
 export const headOf = (p: Pick<CompassPose, "x" | "y" | "tilt">): Spot => ({
   x: p.x + Math.sin(p.tilt) * HEAD,
   y: p.y - Math.cos(p.tilt) * HEAD,
