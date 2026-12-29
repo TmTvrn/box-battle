@@ -53,7 +53,11 @@ export function run(game: Game, canvas: HTMLCanvasElement): () => void {
       fit();
       if (game.manual) game.redraw();
     }
-    if (!game.manual && !same) draw(ctx, game, canvas.width / SIZE, game.advance(dt));
+    if (!game.manual) {
+      // It is asked even so, because that is also how it hears that somebody has pressed something.
+      const between = game.advance(dt);
+      if (!same) draw(ctx, game, canvas.width / SIZE, between);
+    }
     colourPage();
   };
 
