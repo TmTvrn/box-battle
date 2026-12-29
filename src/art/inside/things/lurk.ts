@@ -151,19 +151,6 @@ draws<Sump>("sump", (it, { ctx, th, time, side }) => {
     ctx.ellipse(x + w * (at + long / 2) + Math.sin(time * 0.4 + at * 9) * 8, top + 13, (w * long) / 2, 2.6, 0, 0, TAU);
     ctx.fill();
   }
-  // And it is still coming through at the top.
-  ctx.fillStyle = css(THICK);
-  for (let i = 0; i < Math.max(2, Math.round(w / 110)); i++) {
-    const at = x + 34 + hash(i + x) * (w - 68);
-    const long = 16 + hash(i * 3 + y) * Math.min(56, h * 0.24);
-    ctx.beginPath();
-    ctx.moveTo(at - 9, y + 6);
-    ctx.quadraticCurveTo(at - 2.6, y + 30, at - 2.6, y + 28 + long);
-    ctx.lineTo(at + 2.6, y + 28 + long);
-    ctx.quadraticCurveTo(at + 2.6, y + 30, at + 9, y + 6);
-    blob(ctx, at, y + 28 + long, 4.6, 0.6, i);
-    ctx.fill();
-  }
   // Its own edge throws a shadow on all that.
   ctx.lineWidth = 15;
   ctx.strokeStyle = "rgb(0 0 0 / 0.26)";
@@ -183,6 +170,19 @@ draws<Sump>("sump", (it, { ctx, th, time, side }) => {
     ctx.lineWidth = 1.6;
     ctx.stroke(inner);
     inner = sheet;
+  }
+  // And it is still coming through, from the card over it.
+  ctx.fillStyle = css(THICK);
+  for (let i = 0; i < Math.max(2, Math.round(w / 110)); i++) {
+    const at = x + 34 + hash(i + x) * (w - 68);
+    const long = 16 + hash(i * 3 + y) * Math.min(56, h * 0.24);
+    ctx.beginPath();
+    ctx.moveTo(at - 19, y - 4);
+    ctx.quadraticCurveTo(at - 2.6, y + 6, at - 2.6, y + 34 + long);
+    ctx.lineTo(at + 2.6, y + 34 + long);
+    ctx.quadraticCurveTo(at + 2.6, y + 6, at + 19, y - 4);
+    blob(ctx, at, y + 34 + long, 4.6, 0.6, i);
+    ctx.fill();
   }
   ctx.restore();
 });
