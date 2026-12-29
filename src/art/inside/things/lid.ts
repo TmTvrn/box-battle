@@ -4,7 +4,8 @@ import { ink } from "@/art/paper/ink";
 import type { Ctx, Pt } from "@/art/paper/pen";
 import { wander } from "@/engine/noise";
 import { TAU, clamp } from "@/engine/math";
-import { FAR, TOP, TURN } from "@/art/scenery/places/lid";
+import { PLACES } from "@/art/scenery/places";
+import { topOf } from "@/art/scenery/places/lid";
 import type { Dawn } from "@/game/inside/things/dawn";
 import type { Fold } from "@/game/inside/things/fold";
 import type { Hole } from "@/game/inside/things/hole";
@@ -98,15 +99,18 @@ draws<Fold>("fold", (f, { ctx, th }) => {
 draws<Dawn>("dawn", (d, { ctx, th, time }) => {
   if (d.open < 0.01) return;
   const light = mix(mix(th.haze, th.tint, 0.75), BONE, 0.45);
-  const [w, h] = FAR;
-  const gap = 5 + 62 * d.open;
+  const { at, turn, size } = topOf(PLACES.get(th));
+  const [w, h] = size;
+  // The nearer it is, the more there is of it to come apart.
+  const big = w / 108;
+  const gap = (5 + 62 * d.open) * big;
   const { x0, y0 } = d.bounds();
   ctx.save();
   ctx.translate(x0, y0);
-  halo(ctx, ...TOP, 240 + 420 * d.open, light, 0.42 * d.open);
+  halo(ctx, ...at, 240 * Math.sqrt(big) + 420 * d.open, light, 0.42 * d.open);
   ctx.save();
-  ctx.translate(...TOP);
-  ctx.rotate(TURN);
+  ctx.translate(...at);
+  ctx.rotate(turn);
   // Down the walls of the box, a little further out each time.
   for (let i = 0; i < 7; i++) {
     const a = (i / 7) * TAU + 0.5 + wander(i * 3.1) * 0.3;
@@ -143,8 +147,8 @@ draws<Dawn>("dawn", (d, { ctx, th, time }) => {
       ctx,
       [
         [way * gap * 0.78, -h],
-        [way * (gap * 0.78 + 16 * d.open), -h - 14 * d.open],
-        [way * (gap + 18 * d.open), h + 10 * d.open],
+        [way * (gap * 0.78 + 16 * big * d.open), -h - 14 * big * d.open],
+        [way * (gap + 18 * big * d.open), h + 10 * big * d.open],
         [way * gap * 0.95, h],
       ],
       1.4,

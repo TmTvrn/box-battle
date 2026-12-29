@@ -1,3 +1,4 @@
+import { INSIDE } from "@/game/palette";
 import type { RoomPlan } from "../../room";
 import { Lift } from "../../things/lift";
 import { Mover } from "../../things/mover";
@@ -10,6 +11,7 @@ import { between, C, common, to, up } from "./common";
  */
 export const soaked: RoomPlan = {
   ...common,
+  theme: INSIDE.sopping,
   id: "lid-3",
   exits: { "1": "lid-2", "2": "lid-4" },
   things: (r) => {

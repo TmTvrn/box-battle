@@ -1,3 +1,4 @@
+import { INSIDE } from "@/game/palette";
 import type { RoomPlan } from "../../room";
 import { belts } from "../../things/belt";
 import { Lift } from "../../things/lift";
@@ -11,6 +12,7 @@ import { BEAT, C, common, to } from "./common";
  */
 export const timed: RoomPlan = {
   ...common,
+  theme: INSIDE.sorted,
   id: "lid-4",
   exits: { "1": "lid-3", "2": "lid-5" },
   things: (r) => {

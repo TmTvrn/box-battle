@@ -150,6 +150,11 @@ export const INSIDE = {
   workbasket: dark("#0e1d27", "#1a3442", "#284c5e", "#4a7488", "#5b2136", "#6d99aa", "#b79c86"),
   board: dark("#0a1640", "#13307e", "#1e46a4", "#587ace", "#5b2140", "#5f8cea", "#cdd8f2"),
   spill: dark("#090a10", "#4c5365", "#363c4b", "#2a2e3c", "#7a1c2e", "#a3acbf", "#7d879d"),
+  /** Four sheets of it on the way there, each wetter than the last: one drop, the bottle, the fold, and as deep as it goes. */
+  dry: dark("#0a0b12", "#5a6070", "#404655", "#353a49", "#7a1c2e", "#c3c6cc", "#8c93a6", "#f0e6dc"),
+  tipped: dark("#090b14", "#434d66", "#333c50", "#2c3346", "#7a1c2e", "#94a5c4", "#7480a4", "#d6e0f4"),
+  creased: dark("#0b0a12", "#535068", "#3d3a4e", "#322f40", "#7a1c2e", "#b3aec4", "#8a819f", "#eadfee"),
+  brimming: dark("#06080f", "#343d50", "#272e3e", "#262b3a", "#7a1c2e", "#8b9cb8", "#66748f", "#dbe6f2"),
   /** The post room is in daylight. */
   post: {
     ...LIGHT,
@@ -164,7 +169,13 @@ export const INSIDE = {
   },
   /** And round the back of it, where the night shift is. Dusk, and no darker, because you may be in and out of it twice in a second. */
   postNight: dark("#23263a", "#454d6c", "#565d7a", "#7b7078", "#7a1c2e", "#8b94b8", "#948680", "#efe2c8"),
-  lid: dark("#0c1130", "#1d2657", "#31408a", "#6576c4", "#7a1c2e", "#a8b2ec", "#e6c6cf"),
+  /** Up to the lid, and the light on the other side of it: a little more of that in the air on every floor. */
+  under: dark("#080c24", "#141b45", "#242f6c", "#5565b2", "#7a1c2e", "#7f8cd6", "#a9a6cf", "#c9d0f6"),
+  rungs: dark("#0a0e2a", "#19214f", "#2b387d", "#5e6dbb", "#7a1c2e", "#929de2", "#c4b4d2", "#d9d5f4"),
+  sopping: dark("#0c0f2e", "#20265a", "#343f88", "#6974c2", "#7a1c2e", "#a5abe8", "#d9bfd2", "#ead9ee"),
+  sorted: dark("#110f33", "#2a2963", "#40408f", "#777ac6", "#7a1c2e", "#bcb5ea", "#eac8d0", "#f6e0e2"),
+  brim: dark("#181236", "#37306e", "#4e4697", "#8983ca", "#7a1c2e", "#d2c2ea", "#f4d2ce", "#ffe9dc"),
+  lid: dark("#15112f", "#2b2860", "#40408f", "#716fc0", "#7a1c2e", "#bdb4e6", "#f2cfcd", "#ffe6da"),
   /** Between two sheets, where the glue has gone. */
   seam: dark("#0d0c14", "#221f30", "#37334a", "#5d5674", "#7a1c2e", "#d9d2ec", "#8d86a8"),
   /** And out on the edge of the box, before anybody is up. */

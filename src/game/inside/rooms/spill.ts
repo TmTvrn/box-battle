@@ -42,6 +42,7 @@ const drip = ({ g, mark }: Room, m: string, plan: Omit<DripPlan, "x" | "y">): Dr
  */
 const first: RoomPlan = {
   ...common,
+  theme: INSIDE.dry,
   id: "spill-1",
   exits: { "1": "bottom", "2": "spill-2" },
   things: (r) => [
@@ -99,6 +100,7 @@ const first: RoomPlan = {
 /** It drips. Stand on what has landed, or strike what hasn't; and round the back of a page that is upside down, it all goes up. */
 const second: RoomPlan = {
   ...common,
+  theme: INSIDE.tipped,
   id: "spill-2",
   exits: { "1": "spill-1", "2": "spill-3" },
   things: (r) => {
@@ -159,6 +161,7 @@ const second: RoomPlan = {
  */
 const third: RoomPlan = {
   ...common,
+  theme: INSIDE.creased,
   id: "spill-3",
   folded: true,
   exits: { "1": "spill-2", "2": "spill-4" },
@@ -270,6 +273,7 @@ const third: RoomPlan = {
 /** All of it at once, with a high side and a low side. The low one is yours, and it is in a hurry. */
 const fourth: RoomPlan = {
   ...common,
+  theme: INSIDE.brimming,
   id: "spill-4",
   exits: { "1": "spill-3", "2": "blot" },
   things: (r) => {

@@ -1,10 +1,9 @@
-import { INSIDE } from "@/game/palette";
 import { CELL } from "@/game/tuning";
 import type { Room, Spot } from "../../room";
 import type { Hollow } from "../../things/ink";
 
-/** What all of the rooms of the lid have, and how they are measured. */
-export const common = { theme: INSIDE.lid, mood: "lid" } as const;
+/** What all of the rooms of the lid have, and how they are measured. How near the light is by then is a theme each. */
+export const common = { mood: "lid" } as const;
 
 /** So many letters in from the left of the room, and down from the top of it. */
 export const C = CELL;
