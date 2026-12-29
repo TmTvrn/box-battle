@@ -42,7 +42,7 @@ The second half is on a branch, and none of it is published. [INSIDE.md](INSIDE.
 
 - [ ] When the title is reached for a second time, everything in the box is there: six faces with their rooms, six people to fight, the seam and the stack. What is left is to see whether it holds up when somebody plays it.
 - [ ] Somebody who presses everything at once still beats COMPASS, THE STAMP and THE SHEARS now and then. It is slower than playing properly.
-- [ ] How fast it is has only been compared with itself, on a machine without a graphics card: standing still it takes a quarter to a half less to draw than it did. Try it on an old laptop. The dearest things left are the first fights, his furniture along the roads, and BLOT.
+- [ ] How fast it is has only been compared with itself, on a machine without a graphics card: standing still it takes between a fifth and a half less to draw than it did. Try it on an old laptop. The dearest things left are the first fights, his furniture along the roads, and BLOT.
 - [ ] The music inside has been measured and never heard.
 - [ ] A person has to play it. How hard it is has only been measured by bots.
 
