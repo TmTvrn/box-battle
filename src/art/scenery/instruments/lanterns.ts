@@ -3,6 +3,7 @@
 import { blob, box, cut } from "@/art/paper/edges";
 import { halo } from "@/art/paper/halo";
 import { ink, inkOver } from "@/art/paper/ink";
+import { finely, kept, litLoose } from "./kept";
 import { paint, part, ring, type Kit, type Piece } from "./kit";
 import { css, mix } from "@/game/palette";
 import { T } from "@/game/tuning";
@@ -37,29 +38,34 @@ export function lanterns(k: Kit, ps: readonly Piece[]): void {
         ctx.fill();
       }
     }
-    const c = paint(k, p);
-    part(k, () => blob(ctx, 0, 0, 50, 1.4, p.i + 2, 0.92), c, 0.36);
-    ctx.save();
-    ctx.beginPath();
-    blob(ctx, 0, 0, 50, 1.4, p.i + 2, 0.92);
-    ctx.clip();
-    ctx.beginPath();
-    ctx.rect(8, -60, 60, 120);
-    inkOver(ctx, "shade", 0.4 * k.hatch);
-    ctx.strokeStyle = css(mix(c, k.dim, 0.6), 0.7);
-    ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    for (let r = -3; r <= 3; r++)
-      ctx.ellipse(0, 0, Math.abs(r) * 16 + 1, 47, 0, r < 0 ? Math.PI / 2 : -Math.PI / 2, r < 0 ? Math.PI * 1.5 : Math.PI / 2);
-    ctx.stroke();
-    ctx.restore();
-    for (const y of [-50, 42]) {
-      ctx.beginPath();
-      cut(ctx, box(-20, y, 40, 9), 1, y + p.i);
-      ink(ctx, k.dim, 0.2);
-    }
-    ctx.fillStyle = css(k.dim);
-    ctx.fillRect(-1.5, 50, 3, 26);
+    kept(k, p.i, litLoose(p), [-54, -62, 118, 146], (q) => lantern(q, p), finely());
     ctx.restore();
   }
+}
+
+function lantern(k: Kit, p: Piece): void {
+  const { ctx } = k;
+  const c = paint(k, p);
+  part(k, () => blob(ctx, 0, 0, 50, 1.4, p.i + 2, 0.92), c, 0.36);
+  ctx.save();
+  ctx.beginPath();
+  blob(ctx, 0, 0, 50, 1.4, p.i + 2, 0.92);
+  ctx.clip();
+  ctx.beginPath();
+  ctx.rect(8, -60, 60, 120);
+  inkOver(ctx, "shade", 0.4 * k.hatch);
+  ctx.strokeStyle = css(mix(c, k.dim, 0.6), 0.7);
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  for (let r = -3; r <= 3; r++)
+    ctx.ellipse(0, 0, Math.abs(r) * 16 + 1, 47, 0, r < 0 ? Math.PI / 2 : -Math.PI / 2, r < 0 ? Math.PI * 1.5 : Math.PI / 2);
+  ctx.stroke();
+  ctx.restore();
+  for (const y of [-50, 42]) {
+    ctx.beginPath();
+    cut(ctx, box(-20, y, 40, 9), 1, y + p.i);
+    ink(ctx, k.dim, 0.2);
+  }
+  ctx.fillStyle = css(k.dim);
+  ctx.fillRect(-1.5, 50, 3, 26);
 }

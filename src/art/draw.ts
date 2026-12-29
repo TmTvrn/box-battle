@@ -48,7 +48,7 @@ const UNDER = 6;
 export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
   const { fx } = g;
   const { theme } = g.backdrop;
-  fitPrints(scale, theme);
+  fitPrints(scale);
   lookAhead(g);
   const before = printed;
   printAhead(g);

@@ -28,10 +28,14 @@ function lumps(size: number, cell: number, seed: number): (x: number, y: number)
     const j = Math.floor(gy);
     const u = gx - i;
     const w = gy - j;
-    const q = (a: number, b: number) => v[((j + b) % n) * n + ((i + a) % n)];
     const s = u * u * (3 - 2 * u);
     const t = w * w * (3 - 2 * w);
-    return (q(0, 0) * (1 - s) + q(1, 0) * s) * (1 - t) + (q(0, 1) * (1 - s) + q(1, 1) * s) * t;
+    // Asked a million times over before there is a title to look at, so nothing is made here.
+    const left = i % n;
+    const right = (i + 1) % n;
+    const above = (j % n) * n;
+    const below = ((j + 1) % n) * n;
+    return (v[above + left] * (1 - s) + v[above + right] * s) * (1 - t) + (v[below + left] * (1 - s) + v[below + right] * s) * t;
   };
 }
 
@@ -118,6 +122,14 @@ export function inkPattern(ctx: Ctx, kind: Kind): CanvasPattern {
     made.set(kind, p);
   }
   return p;
+}
+
+/** One more of them, if there are any left to make, so that the first thing to want it doesn't have to wait. */
+export function inkAhead(): boolean {
+  const kind = (Object.keys(RECIPE) as Kind[]).find((k) => !made.has(k));
+  if (!kind) return false;
+  inkPattern(newCanvas(1, 1)[1], kind);
+  return true;
 }
 
 /** Fill the current path with a colour, and then with how unevenly it went on. */

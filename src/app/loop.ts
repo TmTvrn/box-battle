@@ -14,6 +14,8 @@ export function run(game: Game, canvas: HTMLCanvasElement): () => void {
   let raf = 0;
   let last = performance.now();
   let sheets = 0;
+  /** Frames since it was paused. */
+  let paused = 0;
 
   const picture = pictureSize();
   const fit = () => {
@@ -40,15 +42,22 @@ export function run(game: Game, canvas: HTMLCanvasElement): () => void {
   const frame = (now: number) => {
     raf = requestAnimationFrame(frame);
     const dt = Math.min(0.05, (now - last) / 1000);
-    if (!game.manual && printed === sheets && picture.frame(now - last)) fit();
+    paused = game.paused ? paused + 1 : 0;
+    if (!game.manual && !paused && printed === sheets && picture.frame(now - last)) fit();
     sheets = printed;
     last = now;
+    // Nothing moves behind a menu, so the picture that is there will do, but for a new one now and then in case a better print has come.
+    const same = paused > 2 && paused % 10 > 0 && !stretched;
     if (stretched) {
       stretched = false;
       fit();
       if (game.manual) game.redraw();
     }
-    if (!game.manual) draw(ctx, game, canvas.width / SIZE, game.advance(dt));
+    if (!game.manual) {
+      // It is asked even so, because that is also how it hears that somebody has pressed something.
+      const between = game.advance(dt);
+      if (!same) draw(ctx, game, canvas.width / SIZE, between);
+    }
     colourPage();
   };
 

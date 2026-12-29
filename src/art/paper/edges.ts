@@ -42,15 +42,22 @@ export const box = (x: number, y: number, w: number, h: number): Pt[] => [
   [x, y + h],
 ];
 
+/** Every way there is to look, for so many sides: the cosine and the sine of each, one after the other. */
+const ways: Float64Array[] = [];
+const waysRound = (n: number): Float64Array =>
+  (ways[n] ??= Float64Array.from({ length: (n + 1) * 2 }, (_, i) => (i % 2 ? Math.sin : Math.cos)(((i >> 1) / n) * TAU)));
+
 /** Round, by hand. */
 export function blob(ctx: Ctx | Path2D, x: number, y: number, r: number, amp: number, seed: number, squash = 1): void {
   const n = Math.max(30, Math.min(96, Math.round(r / 2.2)));
+  const round = waysRound(n);
   for (let i = 0; i <= n; i++) {
-    const a = (i / n) * TAU;
+    const c = round[i * 2];
+    const s = round[i * 2 + 1];
     // Comes back to where it began.
-    const q = r + wander(seed * 9.1 + 4 + Math.cos(a) * 2.2 + 40) * amp + wander(seed * 5.3 + Math.sin(a) * 2.9 + 90) * amp;
-    if (i) ctx.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q * squash);
-    else ctx.moveTo(x + Math.cos(a) * q, y + Math.sin(a) * q * squash);
+    const q = r + wander(seed * 9.1 + 4 + c * 2.2 + 40) * amp + wander(seed * 5.3 + s * 2.9 + 90) * amp;
+    if (i) ctx.lineTo(x + c * q, y + s * q * squash);
+    else ctx.moveTo(x + c * q, y + s * q * squash);
   }
   ctx.closePath();
 }

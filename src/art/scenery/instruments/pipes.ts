@@ -3,6 +3,7 @@
 import { box, cut } from "@/art/paper/edges";
 import { halo } from "@/art/paper/halo";
 import { ink, inkOver } from "@/art/paper/ink";
+import { kept, litOf } from "./kept";
 import { paint, part, ring, shine, sinceStruck, type Kit, type Piece } from "./kit";
 import { isDay, sunOf } from "@/art/scenery/tones";
 import { TAU, clamp } from "@/engine/math";
@@ -49,51 +50,60 @@ const washed = (k: Kit, p: Piece, c: RGB): RGB => mix(mix(c, mix(k.hue, k.th.haz
 
 export function pipes(k: Kit, ps: readonly Piece[]): void {
   const { ctx } = k;
-  const sun = sunOf(k.th);
   for (const p of ps) {
     const day = isDay(k.th);
     const w = Math.min(118, (R - L) / p.n - 12) * (1 - back(p.i) * (day ? 0.05 : 0.02));
     const x = p.x - w / 2;
     const top = p.y - ring(p, 19, 4.5) * 40 + p.jolt + (1 - p.t) * (SIZE - p.y + 60);
     puffs(k, p, top);
-    const body = cutFrom(k, p);
-    const c = day ? washed(k, p, body) : paint({ ...k, body }, p);
-    part(k, () => cut(ctx, box(x, top, w, SIZE - top + 40), 2, p.i * 5 + 3), c);
-    // Round, as far as card can be: folded twice, so that one side has the light and the other hasn't.
-    ctx.fillStyle = css(mix(c, day ? sun : k.lit, 0.42 + p.hit * 0.2), 0.75);
-    ctx.fillRect(x + 1, top + 10, w * 0.15, SIZE);
-    ctx.fillStyle = css(mix(c, day ? mix(k.th.tint, INK, 0.4) : INK, day ? 0.3 : 0.42), 0.8);
-    ctx.fillRect(x + w * 0.7, top + 10, w * 0.3 - 1, SIZE);
-    ctx.beginPath();
-    ctx.rect(x + w * 0.52, top, w * 0.48, SIZE);
-    inkOver(ctx, "shade", 0.5 * k.hatch);
-    shine(ctx, x + w * 0.24, top + 22, SIZE - top, w * 0.045, mix(c, sun, 0.5), p.i);
-    // Two bands round it, and the open end, which you can see a little way into.
-    for (const y of [top + 46, top + 60]) {
-      ctx.fillStyle = css(mix(c, sun, 0.42), 0.7);
-      ctx.fillRect(x + 1, y, w - 2, 4);
-      ctx.fillStyle = css(mix(c, INK, 0.5), 0.5);
-      ctx.fillRect(x + 1, y + 4, w - 2, 3);
-    }
-    ctx.beginPath();
-    cut(ctx, box(x - 6, top - 5, w + 12, 19), 1.4, p.i + 9);
-    ink(ctx, mix(mix(mix(c, sun, 0.4), k.hue, p.on * 0.7), BONE, p.hit * 0.6), 0.25);
-    ctx.fillStyle = css(mix(c, INK, 0.55), 0.8);
-    ctx.fillRect(x, top + 14, w, 4);
-    // The mouth it speaks out of, and the light on the lip of it.
-    const lip = mouthOf(p.i);
-    const mouth = (dy: number) => {
-      ctx.beginPath();
-      ctx.moveTo(x + w * 0.24, lip + dy);
-      ctx.quadraticCurveTo(p.x, lip + 12 + dy, x + w * 0.76, lip + dy);
-      ctx.lineTo(x + w * 0.64, lip - 46 + dy);
-      ctx.quadraticCurveTo(p.x, lip - 60 + dy, x + w * 0.36, lip - 46 + dy);
-      ctx.fill();
-    };
-    ctx.fillStyle = css(mix(c, sun, 0.5), 0.8);
-    mouth(4);
-    ctx.fillStyle = css(mix(mix(c, INK, day ? 0.34 : 0.72), k.hue, p.on * 0.24 + p.hit * 0.4));
-    mouth(0);
+    // Struck, it jumps; and its foot doesn't, so it isn't the same shape until it is back.
+    const like = top === p.y + p.jolt ? litOf(p) : null;
+    kept(k, p.i, like, [x - 10, p.y - 10, w + 28, SIZE - p.y + 54], (q) => pipe(q, p, w, top));
     halo(ctx, p.x, top + 10, 130 + p.hit * 60, k.hue, (p.on * 0.32 + p.hit * 0.4) * k.glow);
   }
+}
+
+function pipe(k: Kit, p: Piece, w: number, top: number): void {
+  const { ctx } = k;
+  const sun = sunOf(k.th);
+  const day = isDay(k.th);
+  const x = p.x - w / 2;
+  const body = cutFrom(k, p);
+  const c = day ? washed(k, p, body) : paint({ ...k, body }, p);
+  part(k, () => cut(ctx, box(x, top, w, SIZE - top + 40), 2, p.i * 5 + 3), c);
+  // Round, as far as card can be: folded twice, so that one side has the light and the other hasn't.
+  ctx.fillStyle = css(mix(c, day ? sun : k.lit, 0.42 + p.hit * 0.2), 0.75);
+  ctx.fillRect(x + 1, top + 10, w * 0.15, SIZE);
+  ctx.fillStyle = css(mix(c, day ? mix(k.th.tint, INK, 0.4) : INK, day ? 0.3 : 0.42), 0.8);
+  ctx.fillRect(x + w * 0.7, top + 10, w * 0.3 - 1, SIZE);
+  ctx.beginPath();
+  ctx.rect(x + w * 0.52, top, w * 0.48, SIZE);
+  inkOver(ctx, "shade", 0.5 * k.hatch);
+  shine(ctx, x + w * 0.24, top + 22, SIZE - top, w * 0.045, mix(c, sun, 0.5), p.i);
+  // Two bands round it, and the open end, which you can see a little way into.
+  for (const y of [top + 46, top + 60]) {
+    ctx.fillStyle = css(mix(c, sun, 0.42), 0.7);
+    ctx.fillRect(x + 1, y, w - 2, 4);
+    ctx.fillStyle = css(mix(c, INK, 0.5), 0.5);
+    ctx.fillRect(x + 1, y + 4, w - 2, 3);
+  }
+  ctx.beginPath();
+  cut(ctx, box(x - 6, top - 5, w + 12, 19), 1.4, p.i + 9);
+  ink(ctx, mix(mix(mix(c, sun, 0.4), k.hue, p.on * 0.7), BONE, p.hit * 0.6), 0.25);
+  ctx.fillStyle = css(mix(c, INK, 0.55), 0.8);
+  ctx.fillRect(x, top + 14, w, 4);
+  // The mouth it speaks out of, and the light on the lip of it.
+  const lip = mouthOf(p.i);
+  const mouth = (dy: number) => {
+    ctx.beginPath();
+    ctx.moveTo(x + w * 0.24, lip + dy);
+    ctx.quadraticCurveTo(p.x, lip + 12 + dy, x + w * 0.76, lip + dy);
+    ctx.lineTo(x + w * 0.64, lip - 46 + dy);
+    ctx.quadraticCurveTo(p.x, lip - 60 + dy, x + w * 0.36, lip - 46 + dy);
+    ctx.fill();
+  };
+  ctx.fillStyle = css(mix(c, sun, 0.5), 0.8);
+  mouth(4);
+  ctx.fillStyle = css(mix(mix(c, INK, day ? 0.34 : 0.72), k.hue, p.on * 0.24 + p.hit * 0.4));
+  mouth(0);
 }

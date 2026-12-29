@@ -42,7 +42,7 @@ export function drawSky(ctx: Ctx, th: Theme, r: number): void {
   }
   let s = skies.find((k) => k.of === of);
   if (!s) {
-    const [img, q] = newCanvas(of.width, of.height);
+    const [img, q] = newCanvas(of.width, of.height, true);
     s = { of, r: -1, img, q };
     if (skies.push(s) > 2) skies.shift();
   }

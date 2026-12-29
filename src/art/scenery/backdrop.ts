@@ -9,6 +9,7 @@ import type { Depth } from "./depths";
 import { drawDial } from "./dial/dial";
 import { drawHanging } from "./hanging/hanging";
 import { drawInstrument } from "./instruments/instruments";
+import { keptFrom } from "./instruments/kept";
 import { motes, shafts } from "./light";
 import { drawSheet, type Viewpoint } from "./parallax";
 import { PLACES } from "./places";
@@ -22,6 +23,7 @@ let last = 0;
 /** Where the scenery is seen from, this frame. */
 export function viewpoint(g: Game, x: number, y: number, shakeX: number, shakeY: number): Viewpoint {
   const { player: p, road, time } = g;
+  keptFrom();
   const k = 1 - Math.exp(-4 * clamp(time - last));
   last = time;
   // By where you are in the window, and not in the room: some of them are a good deal longer than that.
