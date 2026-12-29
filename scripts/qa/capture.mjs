@@ -215,7 +215,7 @@ const SCENES = {
     step(1);
   },
   "23-the-bottom": () => {
-    window.qa.room("bottom", 330, 2850, "front", 30, [null, null]);
+    window.qa.room("bottom", 330, 2250, "front", 30, [null, null]);
     window.__BOX__.step(20);
   },
   "24-corrugate": () => {
@@ -293,30 +293,33 @@ const SCENES = {
   "36b-both-hands": () => window.qa.bout("hand", "clap", [500, 420], (b) => b.one.x > 60 && b.one.size > 1, { hurt: 2, args: [1] }),
 
   "37-top-of-the-seam": () => {
-    window.qa.room("seam-top", 480, 860, "front", 1);
+    window.qa.room("seam-top", 530, 580, "front", 1);
     const { step, game: g } = window.__BOX__;
     for (let i = 0; i < 1200 && !g.speech.word?.text.startsWith("I came"); i++) step(1, [], false);
     step(30);
   },
-  // Struck, and all of them in the air.
+  // Struck, and struck again, and they are being dealt.
   "38-the-stack": () => {
     const { step, game: g } = window.__BOX__;
-    window.qa.room("bottom", 500, 2850, "front", 30, [null, null]);
-    step(2, ["right", "slash"]);
-    for (let i = 0; i < 20 && !g.inside.stack.on; i++) step(1);
-    // Any longer than this and the window has begun to shut.
-    step(3);
+    window.qa.room("bottom", 500, 2250, "front", 30, [null, null]);
+    for (const wait of [40, 4]) {
+      step(2, ["right", "slash"]);
+      step(wait);
+    }
+    for (let i = 0; i < 60 && !g.inside.stack.table; i++) step(1, [], false);
+    step(44);
   },
-  // And what that is: the next of them is already bowing to you, and what the last of them broke is still broken.
+  // And what that is: the next of them has already come in, and what the last of them broke is still broken.
   "38b-and-the-next": () => {
     const { step, game: g } = window.__BOX__;
-    window.qa.room("bottom", 500, 2850, "front", 30, [null, null]);
+    window.qa.room("bottom", 500, 2250, "front", 30, [null, null]);
     g.inside.stack.begin();
-    step(120, [], false);
+    for (let i = 0; i < 1500 && g.inside.boss?.id !== "punch"; i++) step(1, [], false);
+    step(60, [], false);
     [1, 2].forEach((i) => (g.player.edges[i] = false));
     g.inside.stack.next();
-    for (let i = 0; i < 600 && !(g.inside.boss?.id === "shears" && Math.abs(g.inside.boss.pose.blades[0].tilt) > 0.5); i++)
-      step(1, [], false);
+    for (let i = 0; i < 1500 && g.inside.boss?.id !== "shears"; i++) step(1, [], false);
+    step(40, [], false);
     step(1);
   },
 };
