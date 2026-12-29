@@ -62,7 +62,7 @@ export class Stamp extends Boss<StampPose> {
   readonly id = "stamp";
   readonly name = "THE STAMP";
   readonly bars = 3;
-  readonly each = 15;
+  readonly each = 13;
   readonly pose: StampPose = { ...FIGURE, pressed: 0, inked: 1, sharp: 0 };
   private floor: Belt[] = [];
   private prints!: Prints;
