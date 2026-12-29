@@ -34,7 +34,8 @@
     const { room, page } = g.inside;
     const [W, H] = [room.wide / CELL, room.high / CELL];
     const shut = [0, 1].map(() => new Uint8Array(W * H));
-    const own = new Set(page.things.flatMap((t) => t.leaves ?? []));
+    // What moves may be out of the way by then. A belt goes round, but it doesn't go anywhere.
+    const own = new Set(page.things.flatMap((t) => (t.kind === "belt" ? [] : (t.leaves ?? []))));
     for (const s of page.leaves) {
       if (!s.solid || own.has(s)) continue;
       for (const [k, side] of ["front", "back"].entries()) {
