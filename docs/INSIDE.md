@@ -99,10 +99,10 @@ Everything about a face is in files of its own, and nothing else has to change e
 - Nothing off the window ever hurts anybody. The next thing to stand on or to strike is always in sight from the last.
 - What is on the other side is always drawn, so a dash is never a guess.
 - If a room is about something, it can't be done without it. `npm run qa:inside -- --face <face> --without` takes out everything that moves, and then nothing should get through. A wall with thorns on it can't be kicked off, and only thorns that point up can be bounced on.
-- If going through is what a room is about, `--flat` is somebody who can't, and it ought to stop them. It does in all of corrugate.
-- No two rooms of a face look the same. They can have a theme each, and a place that is made by the same function: see `src/art/scenery/places/corrugate.ts`.
+- If going through is what a room is about, `--flat` is somebody who can't, and it ought to stop them. It does in all of corrugate, in the third room of the workbasket, and in the second and the fourth of the board.
+- No two rooms of a face look the same. They can have a theme each, and a place that is made by the same function: see `src/art/scenery/places/corrugate.ts`, `haberdashery.ts` and `drafts.ts`.
 - Whoever is at the end of a face has been about in it since the first room: a long way off, then near, and then after you.
-- Not more than about a third of the window should be plain card. Where nobody goes, leave a space with card all round it and hang a `Hollow` on it: that is card torn open, and there can be somebody in it. It is never anywhere you could get to.
+- Not more than about a third of the window should be plain card. Where nobody goes, leave a space with card all round it and hang a `Hollow` on it: that is card torn open, and there can be somebody in it. It is never anywhere you could get to. In cloth it is an `Opening`, where a seam has gone, and on paper it is one where a sheet has come away. A `Kept` is something that has been left there.
 - A room that can be done by leaning on one key is a corridor: `node scripts/qa/inside-lean.mjs --face <face>` leans on it, and stands on the head of every press as well.
 - What is under ink is blunt. A room that is `folded` is only a picture of the front: what is on the left there is on the right behind.
 - Two `c`s to a face, not in the same room: an offcut each, off the way through and seen from it. Getting there and back again is the hardest thing in the room, and it is never needed.

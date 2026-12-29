@@ -1,5 +1,6 @@
 import { halo } from "@/art/paper/halo";
 import { cut, gouge } from "@/art/paper/edges";
+import { ink } from "@/art/paper/ink";
 import type { Ctx } from "@/art/paper/pen";
 import { card, gougeMarks, inside } from "@/art/scenery/cutouts/card";
 import { dimension, pencil, protractor, ruled, setSquare } from "@/art/scenery/cutouts/drafting";
@@ -7,11 +8,12 @@ import { bobbin, button, hank, needle } from "@/art/scenery/cutouts/sewing";
 import { boxNet } from "@/art/scenery/cutouts/signs";
 import type { Rand, Tones } from "@/art/scenery/place";
 import { tones } from "@/art/scenery/tones";
+import { faced } from "@/art/world/faced";
 import { TAU } from "@/engine/math";
 import { wander } from "@/engine/noise";
 import type { Kept, Lost } from "@/game/inside/things/kept";
 import type { Opening } from "@/game/inside/things/opening";
-import { BONE, INK, css, mix, type Theme } from "@/game/palette";
+import { BONE, css, mix, type Theme } from "@/game/palette";
 import { baked } from "./baked";
 import { tear } from "./corrugate";
 import { draws } from "./draws";
@@ -26,7 +28,7 @@ draws<Opening>("unpicked", (it, { ctx, th, side }) => {
   baked(ctx, it, th, [x - 2, y - 2, w + 4, h + 16], (q, r) => {
     q.translate(-x + 2, -y + 2);
     const seed = (x * 0.013 + y * 0.007) % 50;
-    const cloth = mix(th.slab, INK, 0.16);
+    const cloth = th.slab;
     const lining = mix(th.tint, th.wall, 0.42);
     const all = new Path2D();
     all.rect(x - 2, y - 2, w + 4, h + 16);
@@ -52,14 +54,11 @@ draws<Opening>("unpicked", (it, { ctx, th, side }) => {
     const over = ring(edge, all, css(cloth));
     q.save();
     q.clip(over, "evenodd");
-    q.fillStyle = css(mix(cloth, BONE, 0.4), 0.18);
-    for (let i = -h; i < w; i += 6) {
-      q.save();
-      q.translate(x + i, y);
-      q.transform(1, 0, 1, 1, 0, 0);
-      q.fillRect(0, 0, 1.6, h + 14);
-      q.restore();
-    }
+    // The same cloth as there is all round it, so that nobody sees where the one stops.
+    q.beginPath();
+    q.rect(x - 2, y - 2, w + 4, h + 16);
+    ink(q, cloth, 0.46);
+    faced(q, th, "cloth", x - 80, y - 100, w + 160, h + 200);
     q.restore();
     // What it was sewn with, still in some of the holes; and the ends of the weave, which have begun to come out.
     q.lineCap = "round";

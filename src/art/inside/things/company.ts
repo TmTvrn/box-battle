@@ -109,7 +109,10 @@ draws<AfterYou>("afteryou", (a, { ctx, th, time }) => {
   const lit = clamp(a.open * 2.2);
   if (lit > 0) {
     halo(ctx, mid, y - 60, 330 * lit, mix(th.haze, BONE, 0.7), 0.7 * lit);
-    ctx.fillStyle = css(mix(th.haze, BONE, 0.5), 0.2 * lit);
+    const down = ctx.createLinearGradient(0, y, 0, y + 560);
+    down.addColorStop(0, css(mix(th.haze, BONE, 0.5), 0.26 * lit));
+    down.addColorStop(1, css(mix(th.haze, BONE, 0.5), 0));
+    ctx.fillStyle = down;
     ctx.beginPath();
     ctx.moveTo(x0, y - 60);
     ctx.lineTo(x1, y - 60);
@@ -138,7 +141,7 @@ draws<Zip>("zip", (z, { ctx, th }) => {
   const metal = mix(STEEL.base, th.wall, 0.44);
   // What there is on the other side of it: the day, or some of it.
   if (at < foot) {
-    ctx.fillStyle = css(mix(th.haze, BONE, 0.46));
+    ctx.fillStyle = css(mix(th.haze, th.tint, 0.2));
     ctx.beginPath();
     for (let y = at; y <= foot; y += 24) ctx.lineTo(x - gap(y), y);
     for (let y = foot; y >= at; y -= 24) ctx.lineTo(x + gap(y), y);
