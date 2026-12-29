@@ -51,6 +51,8 @@ interface Layer {
 /** Everything there is to darken in a room. */
 interface Depths {
   layers: Layer[];
+  /** Which bodies of it any of that is on. */
+  dark: boolean[][];
   /** Corrugated card only shows its waves where it was cut. All the rest of it, from this far in, is the flat of a sheet. */
   flat: Path2D | null;
 }
@@ -200,17 +202,36 @@ function sheet(ctx: Ctx, th: Theme): CanvasPattern {
   return it;
 }
 
-export function deepen(ctx: Ctx, th: Theme, room: Room, v: View): void {
-  const { facing } = PLACES.get(th)!;
+function depthsOf(th: Theme, room: Room): Depths {
   let it = made.get(room);
   if (!it) {
+    const { facing } = PLACES.get(th)!;
     const far = depths(room.plan.map, room.plan.folded);
     const low = floors(room.plan.map);
     const kind = (facing as Faced | undefined) ?? "card";
+    const from = kind === "flutes" ? 2 : LAYERS[0];
+    const dark = far.map((row, j) => row.map((d, i) => d >= from || low[j][i] > 0));
     let flat: Path2D | null = null;
     if (kind === "flutes") for (const e of edges(far, 2, kind)) (flat ??= new Path2D()).addPath(e.line);
-    made.set(room, (it = { layers: LAYERS.map((from, i) => layer(far, from, kind, i < 2 ? low : null)), flat }));
+    made.set(room, (it = { layers: LAYERS.map((from, i) => layer(far, from, kind, i < 2 ? low : null)), dark, flat }));
   }
+  return it;
+}
+
+/** Is any of this rectangle where it is darker? */
+export function isDeep(th: Theme, room: Room, x: number, y: number, w: number, h: number): boolean {
+  const { dark } = depthsOf(th, room);
+  // As far out as the edge of a layer is ever torn.
+  const [i0, i1] = [Math.floor((x - 16) / CELL), Math.floor((x + w + 16) / CELL)];
+  const [j0, j1] = [Math.floor((y - 16) / CELL), Math.floor((y + h + 16) / CELL)];
+  for (let j = Math.max(0, j0); j <= j1 && j < dark.length; j++)
+    for (let i = Math.max(0, i0); i <= i1 && i < dark[j].length; i++) if (dark[j][i]) return true;
+  return false;
+}
+
+/** All of that which is in this part of the room. It is a lot to do, so it is done once for each piece of it: see laid.ts. */
+export function deepen(ctx: Ctx, th: Theme, room: Room, v: View): void {
+  const it = depthsOf(th, room);
   const day = isDay(th);
   const pale = mix(th.slab, day ? BONE : th.haze, 0.42);
   ctx.save();

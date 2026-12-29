@@ -4,10 +4,12 @@ import type { Game } from "@/game/game";
 import { FACES, roomPlan } from "@/game/inside/faces";
 import { progress } from "@/game/inside/progress";
 import { INSIDE } from "@/game/palette";
+import { layOut } from "./laid";
 
 /** Where you could be next, so that it is printed before you get there. */
 export function lookAhead(g: Game): void {
   if (!g.inside.on) {
+    layOut(null, []);
     // The way in is on the title, and nobody should have to wait behind the shutters for the bottom of it.
     printNext(g.inside.door.here ? [INSIDE.bottom] : []);
     return;
