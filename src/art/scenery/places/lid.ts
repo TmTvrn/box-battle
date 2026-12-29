@@ -98,11 +98,7 @@ function floor({ top, warm, kept, mid, near, hanging }: Floor): Place {
   const up = (i: number) => corner(TOP, FAR, turn, i % 4);
   /** On wall `i`, so far across it, and so far down it from the lid. */
   const onWall = (i: number, across: number, far: number): Pt =>
-    between(
-      between(up(i), up(i + 1), across),
-      between(corner(FOOT, NEAR, turn, i), corner(FOOT, NEAR, turn, (i + 1) % 4), across),
-      far
-    );
+    between(between(up(i), up(i + 1), across), between(corner(FOOT, NEAR, turn, i), corner(FOOT, NEAR, turn, (i + 1) % 4), across), far);
   const place: Place = {
     dial: null,
     facing: "card",

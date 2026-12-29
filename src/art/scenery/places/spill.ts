@@ -110,7 +110,11 @@ function tide(q: Ctx, y: number, high: number, seed: number, ink: RGB, edge: RGB
   q.moveTo(-20, SIZE + 20);
   for (let x = -20; x <= SIZE + 20; x += 6) {
     const u = x / SIZE;
-    const lobes = Math.abs(wander(seed + u * 9)) * 0.7 + Math.abs(wander(seed * 3 + u * 31)) * 0.3 + Math.abs(wander(seed * 5 + u * 90)) * 0.1;
+    // Round on top, with a crease between one and the next, as everything here is.
+    const lobes =
+      0.4 * wander(seed + u * 3) +
+      0.4 * Math.abs(Math.sin(u * 17 + seed + wander(seed + u * 5))) +
+      0.14 * Math.abs(Math.sin(u * 61 + seed));
     q.lineTo(x, y - lobes * high);
   }
   q.lineTo(SIZE + 20, SIZE + 20);
@@ -251,7 +255,10 @@ export const creased: Place = {
           q.strokeStyle = tone;
           for (let k = 0; k <= turns * 26; k++) {
             const t = (k / 26) * Math.PI * 2;
-            const p: Pt = [x - (k / 26) * s * 0.62 + Math.cos(t) * s * 0.62, y + Math.sin(t) * s * (0.72 + 0.3 * wander(k / 40 + x)) + k * 0.5];
+            const p: Pt = [
+              x - (k / 26) * s * 0.62 + Math.cos(t) * s * 0.62,
+              y + Math.sin(t) * s * (0.72 + 0.3 * wander(k / 40 + x)) + k * 0.5,
+            ];
             if (was) {
               // Down is thick, and up is thin, and that is all there is to it.
               q.lineWidth = 2 + wide * Math.max(0, (p[1] - was[1]) / (s * 0.18)) ** 1.3;
@@ -264,9 +271,9 @@ export const creased: Place = {
           }
         };
         const soft = css(ink, 0.62);
-        flourish(424, 250, 74, 4.4, 10, soft);
-        flourish(436, 470, 92, 3.6, 13, soft);
-        flourish(410, 720, 66, 4.8, 9, soft);
+        flourish(330, 250, 74, 4.4, 10, soft);
+        flourish(346, 470, 92, 3.6, 13, soft);
+        flourish(330, 720, 66, 4.8, 9, soft);
         bloom(q, 96, 480, 96, 120, 8, mix(th.haze, th.field, 0.44), ink, 3);
       },
       0.86

@@ -7,6 +7,7 @@ import "./corrugate";
 import "./lid";
 import "./workbasket";
 import "./spill";
+import "./lurk";
 import "./board";
 import "./post";
 
