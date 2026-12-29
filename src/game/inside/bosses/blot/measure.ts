@@ -31,24 +31,30 @@ export const ROUND: Readonly<Record<BlotShape, number>> = {
 };
 /** How large it is when it is a moth, a stag, a skull, a skull with both of them in the one place, a pair of dogs, and you. */
 export const MOTH = 0.8;
-export const STAG = 0.66;
+export const STAG = 0.56;
 export const SKULL = 1.3;
 export const BOTH = 1.74;
 export const DOGS = 0.85;
 export const YOU = 0.48;
 /** Down on you, along the floor at you, and a third of the window. */
 export const DIVE = 176;
-export const CHARGE = { y: 796, w: 164 } as const;
+export const CHARGE = { y: 812, w: 136 } as const;
 export const THIRD = { w: 300, top: 360 } as const;
 export const PACK = 110;
 /** How much of it anybody can have in one go. Then it has had enough of lying there. */
-export const ENOUGH = 6;
+export const ENOUGH = 7;
+/** How much of that it will have from one end of the room; and how much there is to be had while it is on its knees. */
+export const SHARE = 4;
+export const SPOILS = 2;
+/** How many times running it will be bounced on; and how far round you it closes when it won't. */
+export const SEAT = 3;
+export const CLOSES = 132;
 /** How far off it lands from anybody. */
-export const CLEAR = 290;
+export const CLEAR = 240;
 /** And how much while it is you. */
 export const PASS = 4;
 /** Up here is out of the way, but not for longer than this. */
-export const HIGH = { y: 450, s: 1.7 } as const;
+export const HIGH = { y: 450, s: 2.6 } as const;
 
 /** The same place, or the same shape, on the other side of the page. */
 export const flip = (x: number): number => SIZE - x;
