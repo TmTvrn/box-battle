@@ -101,8 +101,8 @@ draws<Dawn>("dawn", (d, { ctx, th, time }) => {
   const light = mix(mix(th.haze, th.tint, 0.75), BONE, 0.45);
   const { at, turn, size } = topOf(PLACES.get(th));
   const [w, h] = size;
-  // The nearer it is, the more there is of it to come apart.
-  const big = w / 108;
+  // The nearer it is, the more there is of it to come apart; but a white glove has to be seen in front of that.
+  const big = (w / 108) ** 0.6;
   const gap = (5 + 62 * d.open) * big;
   const { x0, y0 } = d.bounds();
   ctx.save();
@@ -138,7 +138,7 @@ draws<Dawn>("dawn", (d, { ctx, th, time }) => {
     2,
     3
   );
-  ctx.fillStyle = css(mix(light, BONE, 0.5));
+  ctx.fillStyle = css(mix(light, BONE, 0.2));
   ctx.fill();
   // The flaps, standing up on either side of it.
   for (const way of [-1, 1]) {
