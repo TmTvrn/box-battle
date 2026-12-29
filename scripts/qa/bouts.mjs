@@ -60,6 +60,7 @@ const DOES = {
     ["dart", 1],
     ["walk", 2],
     ["dart", 2],
+    ["lunge", 0],
     ["fans", 3],
   ],
   blot: [

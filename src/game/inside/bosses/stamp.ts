@@ -1,6 +1,8 @@
 import { audio } from "@/audio/audio";
 import { wait, type Script } from "@/engine/script";
+import type { Box } from "@/engine/shapes";
 import { DT } from "@/engine/time";
+import type { Dir } from "@/game/player/blade";
 import { L, R } from "@/game/tuning";
 import { on, other, type Side } from "../side";
 import { belts, type Belt } from "../things/belt";
@@ -8,6 +10,7 @@ import { Pad } from "../things/pad";
 import { PRINT_H } from "../things/print";
 import { Prints } from "../things/prints";
 import { SPILL_H, Spill } from "../things/spill";
+import type { Met } from "../things/thing";
 import { Boss, FIGURE } from "./boss";
 import { drop, glide, leap, over, smooth } from "./moves";
 import type { Omen } from "./omen";
@@ -34,11 +37,17 @@ const DRIFT = 95;
 /** And when there are steps to be taken along on it. */
 const SORTS = 215;
 /** Seconds of amber before what he has left behind him is wet. */
-const SEEPS = 0.5;
-/** How many times he can be hit, sitting down, before he has had enough of it and gets up. */
-const PATIENCE = 4;
-/** And how many times anybody bounces on his head, without coming down off it, before he does something about that. */
+const SEEPS = 0.8;
+/** How much of him there is to be had, sitting down, before he has had enough of it and gets up; and while he is after his cap. */
+const PATIENCE = 8;
+const SPOILS = 4;
+/** And how much, if he has just landed on you: he is hardly going to be put out by anything after that. */
+const PROUD = 3;
+/** How many times anybody bounces on his head, without coming down off it, before he does something about that; and how many of those he feels. */
 const RIDDEN = 4;
+const FELT = 2;
+/** Seconds that anybody can be up a wall for, and how near to it that is. */
+const CLING = { s: 2.4, near: 130 } as const;
 
 /** All along the floor, as deep as the ink will be. */
 const FLOODED = { kind: "box", x: L, y: FLOOR_Y - SPILL_H, w: R - L, h: SPILL_H } as const;
@@ -53,7 +62,7 @@ export class Stamp extends Boss<StampPose> {
   readonly id = "stamp";
   readonly name = "THE STAMP";
   readonly bars = 3;
-  readonly each = 26;
+  readonly each = 15;
   readonly pose: StampPose = { ...FIGURE, pressed: 0, inked: 1, sharp: 0 };
   private floor: Belt[] = [];
   private prints!: Prints;
@@ -69,15 +78,62 @@ export class Stamp extends Boss<StampPose> {
   private done = 0;
   private last = "";
   /** What you have had from him already. Anything that you haven't comes first. */
-  private had = new Set<string>();
+  private shown = new Set<string>();
   /** He is sitting on something he hasn't let go of yet, on this side or on both. */
   private printing: Omen["side"] | null = null;
+  /** How many edges you had when he began on whatever this is. */
+  private had = 4;
   /** Bounces on his head since you last had your feet on anything. */
   private ridden = 0;
+  /** He has put himself down on something, and is pleased with it. At any other time he is brass and turned wood, and knows it. */
+  private open = false;
+  /** How much of him has gone since he was last on his feet. */
+  private took = 0;
+  /** How many sections he had lost when somebody last took him by surprise. It can be done once in each. */
+  private startled = -1;
+  /** On his side, and going at the wall with it: which wall. */
+  private across = 0;
+  /** Seconds that you have been up one; and whether he has yet to do anything about it. */
+  private cling = 0;
+  private kind = true;
+
+  /** Where he can be got at, and on which side of the page. For the bots. */
+  get bare(): { x: number; y: number; side: Omen["side"] }[] {
+    const has = this.reeling ? this.took < SPOILS : this.open && this.took < PATIENCE;
+    return has ? [{ x: this.x, y: this.y - 6, side: this.pose.side }] : [];
+  }
+
+  strike(b: Box, side: Side, dir?: Dir): Met | null {
+    const met = super.strike(b, side, dir);
+    if (!met) return met;
+    const ridden = dir === "down" && ++this.ridden > FELT;
+    if (!ridden && (this.reeling ? this.took < SPOILS : this.open && this.took < PATIENCE)) return met;
+    if (!this.reeling && !this.open && this.startled < this.stage) {
+      this.startled = this.stage;
+      return met;
+    }
+    this.squash(1.06, 0.94);
+    return { ...met, sound: "steel", dull: true };
+  }
+
+  wound(n: number, ox: number, oy: number): boolean {
+    this.took += n;
+    return super.wound(n, ox, oy);
+  }
+
+  stagger(): void {
+    super.stagger();
+    this.took = this.ridden = 0;
+  }
 
   body(side: Side): Part[] {
     if (!on(this.pose.side, side)) return [];
     const { x, y } = this;
+    if (this.across)
+      return [
+        { x, y, r: 74 },
+        { x: x - this.across * 60, y, x2: x - this.across * 158, y2: y, r: 46 },
+      ];
     return [
       { x, y: y - 6, r: 74 },
       { x, y: y - 60, x2: x, y2: y - 158, r: 46 },
@@ -86,6 +142,10 @@ export class Stamp extends Boss<StampPose> {
 
   edges(side: Side): Part[] {
     if (!this.coming || !on(this.pose.side, side)) return [];
+    if (this.across) {
+      const x = this.x + this.across * 42;
+      return [{ x, y: this.y - HALF + 26, x2: x, y2: this.y + HALF - 26, r: 22 }];
+    }
     return [{ x: this.x - HALF + 26, y: this.y + 42, x2: this.x + HALF - 26, y2: this.y + 42, r: 22 }];
   }
 
@@ -109,10 +169,12 @@ export class Stamp extends Boss<StampPose> {
     this.coming = false;
     this.pressTo = this.turnTo = this.done = 0;
     this.last = "";
-    this.had.clear();
+    this.shown.clear();
     this.printing = null;
-    this.both = false;
-    this.ridden = 0;
+    this.both = this.open = false;
+    this.ridden = this.took = this.across = this.cling = 0;
+    this.startled = -1;
+    this.kind = true;
   }
 
   /** He lands, and there is something on his floor. He goes to have a look at it, and it hasn't got a stamp on. */
@@ -147,6 +209,7 @@ export class Stamp extends Boss<StampPose> {
     yield* this.rest(0.4);
     for (;;) {
       const s = this.stage;
+      this.had = this.g.player.edgeCount;
       if (this.done >= 3) {
         yield* this.ink();
         // As full as that, he can't put himself down anywhere without some of it going somewhere.
@@ -156,13 +219,14 @@ export class Stamp extends Boss<StampPose> {
         this.last = "";
       } else {
         const ways = [this.slam, this.march, ...(s ? [this.sendBack, this.upstairs] : [])];
-        const fresh = ways.filter((w) => !this.had.has(w.name));
+        const fresh = ways.filter((w) => !this.shown.has(w.name));
         const open = fresh.length && s ? fresh : ways.filter((w) => w.name !== this.last);
         const next = open[Math.floor(this.dice.roll() * open.length)];
         this.last = next.name;
-        this.had.add(next.name);
+        this.shown.add(next.name);
         yield* next.call(this);
         if (this.ridden >= RIDDEN) yield* this.unseat();
+        if (this.cling > CLING.s) yield* this.frank();
         this.done++;
         this.pose.inked = Math.max(0, 1 - this.done / 3);
       }
@@ -196,7 +260,7 @@ export class Stamp extends Boss<StampPose> {
       this.pose.tilt = 0;
       yield* this.down(SITS);
       this.printing = this.pose.side;
-      yield* this.sit(i < times - 1 ? 0.35 : this.stage ? 1.15 : 1.4);
+      yield* this.sit(i < times - 1 ? 0.4 : this.stage ? 1.8 : 2);
     }
     yield* this.up();
   }
@@ -232,7 +296,71 @@ export class Stamp extends Boss<StampPose> {
     });
     yield* this.down(SITS);
     this.printing = pose.side;
-    yield* this.sit(0.9);
+    yield* this.sit(1.3);
+    yield* this.up();
+  }
+
+  /**
+   * Somebody is up on the wall, where nothing is meant to go. Then the wall can have one. Over on his side, level with you, and
+   * straight at it; which isn't dignified, and he comes down off it on his seat.
+   */
+  private *frank(): Script {
+    const { player: p, inside } = this.g;
+    const { pose } = this;
+    yield* this.up();
+    const way = p.x < 500 ? -1 : 1;
+    const level = () => Math.max(L + HALF, Math.min(SITS - HALF, p.y));
+    const lies = -way * (Math.PI / 2);
+    pose.side = inside.page.side;
+    pose.face = way;
+    const [x0, y0] = [this.x, this.y];
+    const from = 500 - way * 130;
+    this.across = way;
+    yield* over(0.55 / this.tempo, (u) => {
+      const k = smooth(u);
+      this.x = x0 + (from - x0) * k;
+      this.y = y0 + (level() - y0) * k;
+      pose.tilt = lies * k;
+    });
+    const y = level();
+    const wall = way < 0 ? L : R;
+    const near = from + way * (FOOT - 20);
+    const box = { kind: "box", x: Math.min(wall, near), y: y - HALF, w: Math.abs(wall - near), h: HALF * 2 } as const;
+    const s = this.kind ? 1.2 : 0.9;
+    this.kind = false;
+    yield* this.toBeat([box], s, pose.side, (u) => {
+      this.y += (y - this.y) * 0.3;
+      this.x = from - way * 44 * smooth(u);
+      pose.tilt = lies + Math.sin(u * 22) * 0.035 * u;
+    });
+    pose.tilt = lies;
+    this.squash(0.8, 1.28);
+    this.coming = true;
+    const x = this.x;
+    const end = wall - way * FOOT;
+    yield* over(0.24, (u) => (this.x = x + (end - x) * u * u));
+    this.pressTo = pose.pressed = 1;
+    this.squash(1.34, 0.7);
+    this.g.fx.shake(14, way, 0);
+    for (const d of [-1, 1]) this.g.dust(wall, y + d * 70, 5);
+    audio.inside.print(end);
+    audio.inside.land(end, 1);
+    yield* wait(0.05);
+    this.coming = false;
+    this.cling = 0;
+    yield* this.rest(0.16);
+    // Back off it, all the way over, and down.
+    this.pressTo = 0;
+    const down = end - way * 270;
+    yield* over(0.5 / this.tempo, (u) => {
+      this.x = end + (down - end) * u;
+      this.y = y + (SITS - y) * u * u - Math.sin(u * Math.PI) * 50;
+      pose.tilt = lies * (1 - smooth(u));
+    });
+    this.across = 0;
+    this.pose.tilt = 0;
+    this.thud(1);
+    yield* this.sit(1.4);
     yield* this.up();
   }
 
@@ -296,7 +424,7 @@ export class Stamp extends Boss<StampPose> {
       }
     }
     // At ease.
-    yield* this.sit(this.stage ? 1.15 : 1.4);
+    yield* this.sit(this.stage ? 1.8 : 2);
     yield* this.up();
   }
 
@@ -326,6 +454,8 @@ export class Stamp extends Boss<StampPose> {
     yield* this.hop(pad.x, 0.4, 150, SITS - 14);
     pose.face = -way;
     yield* over(0.25 / this.tempo, (u) => (pose.open = 1 - u));
+    this.open = true;
+    this.took = 0;
     for (let i = 0; i < 3; i++) {
       this.pressTo = 1;
       pad.pressed = 1;
@@ -339,6 +469,7 @@ export class Stamp extends Boss<StampPose> {
       this.pressTo = 0.15;
       yield* this.rest(0.16);
     }
+    this.open = false;
     pose.open = 1;
     pose.inked = 1;
     this.pressTo = 0;
@@ -360,7 +491,7 @@ export class Stamp extends Boss<StampPose> {
     this.g.fx.shake(17, 0, 1);
     this.pose.inked = 0.5;
     this.printing = this.g.inside.page.side;
-    yield* this.sit(1.3);
+    yield* this.sit(1.8);
     yield* this.up();
   }
 
@@ -398,7 +529,7 @@ export class Stamp extends Boss<StampPose> {
       if (this.ridden >= RIDDEN) break;
     }
     this.turnTo = 0;
-    if (this.ridden < RIDDEN) yield* this.sit(1.05);
+    if (this.ridden < RIDDEN) yield* this.sit(1.7);
     this.both = false;
     yield* this.up();
   }
@@ -441,7 +572,7 @@ export class Stamp extends Boss<StampPose> {
     pose.inked = 0.3;
     yield* this.rest(1);
     yield* this.turnFloor(0);
-    yield* this.sit(1.4);
+    yield* this.sit(1.8);
     yield* this.up();
   }
 
@@ -470,6 +601,8 @@ export class Stamp extends Boss<StampPose> {
     pose.face = way;
     pose.open = 0.3;
     this.squash(1.1, 0.9);
+    this.open = true;
+    this.took = 0;
     const bob = (t: number) => {
       this.y = 262 + Math.sin(t * 4) * 7;
       pose.tilt = way * (0.12 + 0.05 * Math.sin(t * 2));
@@ -478,7 +611,7 @@ export class Stamp extends Boss<StampPose> {
     let t = 0;
     yield* this.warn([FLOODED], 2.1, "both", () => bob((t += DT)));
     // From the far end, towards the bottom of the stairs: it is those or nothing.
-    this.spill.burst(500 + way * 460, 1.15, 0.5);
+    this.spill.burst(500 + way * 460, 0.8, 0.5);
     audio.inside.ink(x);
     const until = t + 1.9;
     // For as long as there is somebody up there with him, he stays and is hit.
@@ -486,6 +619,7 @@ export class Stamp extends Boss<StampPose> {
       bob((t += DT));
       yield;
     }
+    this.open = false;
     pose.tilt = 0;
     pose.open = 1;
     pose.side = inside.page.side;
@@ -543,11 +677,13 @@ export class Stamp extends Boss<StampPose> {
     if (!s) return;
     this.pose.open = 0.45;
     const n = Math.max(1, Math.round(s / 0.5));
-    const had = this.hp;
-    for (let i = 0; i < n && had - this.hp < PATIENCE; i++) {
+    this.open = true;
+    this.took = this.g.player.edgeCount < this.had ? PATIENCE - PROUD : 0;
+    for (let i = 0; i < n && this.took < PATIENCE && this.ridden < RIDDEN; i++) {
       yield* this.rest(s / n);
       if (n > 1) this.squash(1.05, 0.94);
     }
+    this.open = false;
     this.pose.open = 1;
   }
 
@@ -555,7 +691,7 @@ export class Stamp extends Boss<StampPose> {
   private leave(): void {
     const { printing: under } = this;
     if (!under) return;
-    const o = { seeps: SEEPS / this.tempo, wets: 1.25, lasts: this.stage > 1 ? 4.5 : 6, rides: true };
+    const o = { seeps: SEEPS / this.tempo, wets: this.stage ? 1.1 : 0.9, lasts: this.stage > 1 ? 4.5 : 6, rides: true };
     if (under === "both") for (const side of ["front", "back"] as const) this.prints.add(this.x, FLOOR_Y - PRINT_H, WIDE, side, o);
     else this.prints.add(this.x, FLOOR_Y - PRINT_H, WIDE, under, { ...o, soaks: 1.7 });
     this.printing = null;
@@ -603,7 +739,8 @@ export class Stamp extends Boss<StampPose> {
   /** His cap comes off. Nothing else can happen until it is on again. */
   protected *sag(s: number): Script {
     const { pose } = this;
-    this.coming = false;
+    this.coming = this.open = false;
+    this.across = 0;
     this.pressTo = this.turnTo = this.shiverTo = 0;
     this.both = false;
     this.printing = null;
@@ -690,7 +827,8 @@ export class Stamp extends Boss<StampPose> {
 
   quiet(): void {
     super.quiet();
-    this.coming = false;
+    this.coming = this.open = false;
+    this.across = 0;
     this.turnTo = this.shiverTo = 0;
     this.spill.stop();
     for (const b of this.floor) b.v = 0;
@@ -701,13 +839,11 @@ export class Stamp extends Boss<StampPose> {
     page.refresh();
   }
 
-  protected flinch(_ox: number, oy: number): void {
-    if (oy > 0.5) this.ridden++;
-  }
-
   protected hold(dt: number): void {
     const { pose, g } = this;
     if (g.player.ground) this.ridden = 0;
+    const up = !g.player.ground && Math.abs(g.player.x - 500) > 460 - CLING.near;
+    this.cling = Math.max(0, this.cling + (up ? dt : -2 * dt));
     pose.pressed += (this.pressTo - pose.pressed) * (1 - Math.exp(-(this.pressTo ? 26 : 13) * dt));
     // The points only come out when he means it, and go in again as soon as he is down.
     const sharp = this.coming ? 1 : Math.max(0, Math.min(1, (pose.wind - 0.45) * 3));

@@ -1,12 +1,16 @@
 import { audio } from "@/audio/audio";
 import { TAU } from "@/engine/math";
 import { wait, type Script } from "@/engine/script";
+import type { Box } from "@/engine/shapes";
 import { DT } from "@/engine/time";
+import type { Dir } from "@/game/player/blade";
 import type { Side } from "../side";
+import type { Met } from "../things/thing";
 import {
   BOTH,
   CHARGE,
   CLEAR,
+  CLOSES,
   DIVE,
   DOGS,
   ENOUGH,
@@ -17,7 +21,10 @@ import {
   PACK,
   PASS,
   ROUND,
+  SEAT,
+  SHARE,
   SKULL,
+  SPOILS,
   STAG,
   THIRD,
   YOU,
@@ -34,12 +41,15 @@ import type { BlotShape, BlotsPose } from "./poses";
 /**
  * BLOT. Somebody folded the page while it was wet, so there are two of it: what it does on the left in front, it does on the
  * right behind. Go through, and it is the other one that you are next to. Everything here is about the one in front.
+ *
+ * As long as it is something, it is wet, and a blade only goes through it. It has to have let go, and be lying there. Even then it won't
+ * be mopped up from one end: when it has had as much as it likes from there, it soaks away and comes up at the other.
  */
 export class Blot extends Boss<BlotsPose> {
   readonly id = "blot";
   readonly name = "BLOT";
   readonly bars = 4;
-  readonly each = 14;
+  readonly each = 11;
   readonly pose: BlotsPose = { ...FIGURE, side: "both", from: "drop", to: "drop", morph: 1, apart: 0, size: 1, pack: null };
   private readonly shadow = new Shadow(this.g);
   /** Seconds it takes to turn into what it is turning into. */
@@ -52,15 +62,30 @@ export class Blot extends Boss<BlotsPose> {
   private flap = 0;
   private sizeTo = 1;
   /** What of it hurts: which way it is going, or nothing. */
-  private red: "none" | "dive" | "charge" | "bite" | "pack" | "you" | "snap" = "none";
+  private red: "none" | "dive" | "charge" | "bite" | "pack" | "you" | "snap" | "round" = "none";
   /** Which way the charge is. */
   private way = 1;
   private last = "";
+  /** What is still to come before any of it comes again, and the last section that it had something new for. */
+  private bag: (() => Script)[] = [];
+  private met = -1;
+  /** It has let go of what it was. This is the time to hit it. */
+  private loose = false;
+  /** How many edges you had when it began on whatever this is. */
+  private had = 0;
+  /** How many sections it had lost when somebody last splashed it while it was wet. It can be taken by surprise once in each. */
+  private startled = -1;
+  /** Times that you have been down on the top of it, since you were on the floor; and whether it has yet to do anything about you. */
+  private seat = 0;
+  private kind = true;
+  /** It has thrown somebody off, and isn't having any more of that until it has been struck in some other way. */
+  private wise = false;
   /** How far open its mouth is, on top of everything else. */
   private gape = 0;
   /** How much of it has gone since it last began something. */
   private took = 0;
-  /** Seconds that you have been keeping out of its way, up there. */
+  /** Seconds that you have been keeping out of its way, up there; and how much of it has gone since it came up where it is. */
+  private here = 0;
   private aloft = 0;
   private t = 0;
 
@@ -68,6 +93,16 @@ export class Blot extends Boss<BlotsPose> {
   private get prey(): number {
     const { x } = this.g.player;
     return this.g.inside.page.side === "front" ? x : flip(x);
+  }
+
+  /** What it set out on has reached you. Nobody has to pay for the same thing twice. */
+  private get got(): boolean {
+    return this.g.player.edgeCount < this.had;
+  }
+  /** Where it can be got at, and on which side of the page. For the bots. */
+  get bare(): { x: number; y: number; side: Side }[] {
+    if (!this.reeling && !this.loose && this.red !== "you") return [];
+    return (["front", "back"] as const).map((side) => ({ ...this.seenAt(side), side }));
   }
 
   seenAt(side: Side): { x: number; y: number } {
@@ -98,15 +133,18 @@ export class Blot extends Boss<BlotsPose> {
     if (this.red === "dive") return this.on(side, [{ x, y: y + 18, r: 58 }]);
     // All along the points of it, which are what is in front.
     if (this.red === "charge")
-      return this.on(side, [{ x: x + way * 100 * k, x2: x + way * 100 * k, y: y - 78 * k, y2: y + 78 * k, r: 28 }]);
+      return this.on(side, [{ x: x + way * 100 * k, x2: x + way * 100 * k, y: y - 74 * k, y2: y + 74 * k, r: 26 }]);
     if (this.red === "bite") return this.on(side, [{ x: x - 74 * k, x2: x + 74 * k, y: y + 57 * k, y2: y + 57 * k, r: 35 * k }]);
     if (this.red === "you") return this.on(side, this.shadow.sides());
+    if (this.red === "round") return this.on(side, [{ x, y, r: CLOSES - 14 }]);
     if (this.red === "snap") return this.on(side, [{ x, y, r: 52 }]);
     if (this.red !== "pack" || !pose.pack) return [];
-    // From the shoulder to the nose.
+    // From the shoulder to the nose, and all the way down to the floor.
     return this.on(
       side,
-      pose.pack.map((d) => ({ x: d.x + d.half * 74, x2: d.x + d.half * 146, y: d.y - 4, y2: d.y - 14, r: 32 }))
+      pose.pack.flatMap((d) =>
+        [PACK - 34, 34].map((up) => ({ x: d.x + d.half * 74, x2: d.x + d.half * 146, y: FLOOR_Y - up, y2: FLOOR_Y - up, r: 32 }))
+      )
     );
   }
 
@@ -119,6 +157,15 @@ export class Blot extends Boss<BlotsPose> {
       sizeTo: 1,
       red: "none",
       last: "",
+      bag: [],
+      met: -1,
+      loose: false,
+      startled: -1,
+      seat: 0,
+      here: 0,
+      kind: true,
+      wise: false,
+      had: this.g.player.edgeCount,
       turns: 0.4,
       gape: 0,
       took: 0,
@@ -155,24 +202,43 @@ export class Blot extends Boss<BlotsPose> {
   }
 
   protected *mind(): Script {
+    this.loose = false;
     yield* this.rest(0.4);
     for (;;) {
-      const s = this.stage;
-      // At the end of it there is only one thing that it wants to be.
-      if (s === 3) yield* this.you();
-      this.took = 0;
-      if (this.aloft > HIGH.s) {
-        yield* this.skim();
-        yield* this.rest(0.3);
-        continue;
+      this.begins();
+      if (this.aloft > HIGH.s) yield* this.skim();
+      else if (this.seat > SEAT) yield* this.closes();
+      else {
+        const next = this.choose();
+        this.last = next.name;
+        yield* next.call(this);
       }
-      const ways = [this.moth, this.stag, ...(s ? [this.skull] : []), ...(s > 1 ? [this.dogs] : [])];
-      const open = ways.filter((w) => w.name !== this.last);
-      const next = open[Math.floor(this.dice.roll() * open.length)];
-      this.last = next.name;
-      yield* next.call(this);
       yield* this.rest(0.3);
     }
+  }
+
+  /** This is the beginning of something. */
+  private begins(): void {
+    this.had = this.g.player.edgeCount;
+    this.took = 0;
+  }
+
+  /** Whatever is new to this section of it, first of all; and after that all of it, in any order, before any of it again. */
+  private choose(): () => Script {
+    const s = this.stage;
+    if (this.met < s) {
+      this.met = s;
+      this.bag = [];
+      return [this.moth, this.skull, this.dogs, this.you][s];
+    }
+    // At the end of it there is only one thing that it really wants to be.
+    if (s === 3 && this.last !== "you") return this.you;
+    if (!this.bag.length) this.bag = [this.moth, this.stag, ...(s ? [this.skull] : []), ...(s > 1 ? [this.dogs] : [])];
+    const open = this.bag.filter((w) => w.name !== this.last);
+    const from = open.length ? open : this.bag;
+    const next = from[Math.floor(this.dice.roll() * from.length)];
+    this.bag = this.bag.filter((w) => w !== next);
+    return next;
   }
 
   // --- how it goes about ------------------------------------------------------------------------------------------------
@@ -197,7 +263,7 @@ export class Blot extends Boss<BlotsPose> {
   }
 
   /** It lets go of whatever it was, and lies there. This is when to go for it: until it has had enough. */
-  private *slump(s: number): Script {
+  private *slump(s: number, took = 0): Script {
     this.red = "none";
     if (this.away() !== this.x) this.down = false;
     this.become("puddle", 0.26);
@@ -205,8 +271,15 @@ export class Blot extends Boss<BlotsPose> {
     this.flap = 0;
     this.pose.tilt = 0;
     if (!this.down) yield* this.sink();
+    if (this.got) {
+      yield* this.gloat();
+      // So pleased that it has forgotten to look where it was going.
+      this.become("puddle", 0.26);
+      s = Math.min(s, 1.5);
+      took = Math.max(took, ENOUGH - SHARE);
+    }
     this.pose.open = 0.42;
-    this.took = 0;
+    this.took = took;
     yield* this.lie(s);
     // The points of it come back out, and that is the end of that.
     this.pose.open = 1;
@@ -216,9 +289,85 @@ export class Blot extends Boss<BlotsPose> {
     yield* this.rest(0.26);
   }
 
-  /** So long, or until it has had enough. */
-  private *lie(s: number): Script {
-    for (let t = 0; t < s && this.took < ENOUGH; t += DT * this.tempo) yield;
+  /** It got you! It has never been so pleased. It sits up, and shows you all of the inside of its mouth. */
+  private *gloat(): Script {
+    this.pose.open = 1;
+    this.become("skull", 0.2);
+    this.sizeTo = 0.8;
+    for (let i = 0; i < 2; i++) {
+      this.squash(0.82, 1.24);
+      yield* over(0.42 / this.tempo, (u) => (this.gape = 0.5 * Math.sin(u * Math.PI)));
+    }
+    this.gape = 0;
+    this.sizeTo = 1;
+    this.become("drop", 0.24);
+    yield* this.rest(0.4);
+  }
+
+  /** So long, or until it has had enough. When it has had enough of being hit from there, it isn't there. */
+  private *lie(s: number, soaks = true): Script {
+    this.loose = true;
+    this.here = 0;
+    for (let t = 0; t < s && this.took < ENOUGH && this.seat <= SEAT; t += DT * this.tempo) {
+      yield;
+      if (!soaks || this.here < SHARE || this.took >= ENOUGH) continue;
+      yield* this.soak();
+      t = Math.min(t, s - 1.5);
+    }
+    this.loose = false;
+  }
+
+  /** Into the page, and up out of it again at whichever end you aren't. */
+  private *soak(): Script {
+    this.loose = false;
+    audio.inside.ink(this.seenAt(this.g.inside.page.side).x);
+    this.sizeTo = 0.12;
+    yield* wait(0.2);
+    this.x = this.prey < 500 ? 806 : 194;
+    this.down = true;
+    this.sizeTo = 1;
+    yield* wait(0.16);
+    this.splat(0.4);
+    this.here = 0;
+    this.loose = true;
+  }
+
+  /** Bounced on, over and over. It comes up all round whoever it is, and shuts. The first time, slowly. */
+  private *closes(): Script {
+    const s = this.kind ? 1 : 0.7;
+    this.kind = false;
+    this.wise = true;
+    this.seat = 0;
+    this.become("drop", 0.3);
+    this.down = false;
+    const { player: p } = this.g;
+    const [x0, y0] = [this.x, this.y];
+    const spot = () => [Math.max(150, Math.min(850, this.prey)), Math.max(200, Math.min(FLOOR_Y - 90, p.y + 10))] as const;
+    this.sizeTo = 0.7;
+    yield* over(0.4 / this.tempo, (u) => {
+      const [x, y] = spot();
+      this.x = x0 + (x - x0) * smooth(u);
+      this.y = y0 + (y - y0) * smooth(u);
+    });
+    const [x, y] = spot();
+    audio.inside.blotSplash(this.seenAt(this.g.inside.page.side).x, s);
+    yield* this.tell([{ kind: "disc", x, y, r: CLOSES }], s, (u) => {
+      [this.x, this.y] = [x + Math.sin(u * 60) * 3 * u, y];
+      this.gape = 0.24 * smooth(u);
+    });
+    this.gape = 0;
+    this.red = "round";
+    this.become("skull", 0.05);
+    // As far out as the amber was, and no farther.
+    this.sizeTo = 1.2;
+    this.pose.size = 1.05;
+    this.squash(1.1, 1.1);
+    this.g.fx.shake(12, 0, 1);
+    audio.inside.land(this.seenAt(this.g.inside.page.side).x, 1);
+    yield* wait(0.16);
+    this.red = "none";
+    this.sizeTo = 1;
+    yield* this.slump(1.6);
   }
 
   /** Somewhere that you would have to go to, to get at it: the middle, or as far off as this. */
@@ -282,13 +431,13 @@ export class Blot extends Boss<BlotsPose> {
       this.y = y0 + (262 - y0) * k + Math.sin(u * TAU * 2.5) * 22 * (1 - u);
     });
     const times = this.stage ? 2 : 1;
-    for (let i = 0; i < times; i++) {
+    for (let i = 0; i < times && !this.got; i++) {
       yield* this.dive(way, i ? 0.56 : 0.74);
       way = this.prey > this.x ? 1 : -1;
       if (i < times - 1) yield* this.rest(0.12);
     }
-    if (this.stage < 2) {
-      yield* this.slump(1.5);
+    if (this.stage < 2 || this.got) {
+      yield* this.slump(1.9);
       return;
     }
     // By now it doesn't stop between the one and the other.
@@ -304,15 +453,19 @@ export class Blot extends Boss<BlotsPose> {
     this.down = false;
     const [x0, y0] = [this.x, this.y];
     const way = this.prey > 500 ? 1 : -1;
-    const high = () => Math.max(150, Math.min(400, this.g.player.y));
+    const high = () => Math.max(96, Math.min(430, this.g.player.y));
+    // The first time, it isn't sure how it is done.
+    const s = this.kind ? 1.1 : 0.8;
+    this.kind = false;
     yield* over(0.7 / this.tempo, (u) => {
       this.x = x0 + (500 - way * 390 - x0) * smooth(u);
       this.y = y0 + (high() - y0) * smooth(u);
     });
     const y = high();
-    audio.inside.blotSplash(this.seenAt(this.g.inside.page.side).x, 0.8 / this.tempo);
-    const pts = [500 - way * 456, 500 + way * 456].map((x) => [x, y] as const);
-    yield* this.tell([{ kind: "way", pts, w: DIVE }], 0.8, (u) => {
+    audio.inside.blotSplash(this.seenAt(this.g.inside.page.side).x, s / this.tempo);
+    // From one wall right up to the other.
+    const pts = [500 - way * 460, 500 + way * 460].map((x) => [x, y] as const);
+    yield* this.tell([{ kind: "way", pts, w: DIVE }], s, (u) => {
       this.y += (y - this.y) * 0.2;
       this.x = 500 - way * (390 + 26 * smooth(u));
       this.pose.tilt = way * 0.5 * smooth(u);
@@ -321,7 +474,7 @@ export class Blot extends Boss<BlotsPose> {
     this.red = "dive";
     const from = this.x;
     yield* over(0.62 / this.tempo, (u) => {
-      this.x = from + (500 + way * 380 - from) * u * (0.4 + 0.6 * u);
+      this.x = from + (500 + way * 424 - from) * u * (0.4 + 0.6 * u);
       this.y = y;
     });
     this.aloft = 0;
@@ -330,7 +483,7 @@ export class Blot extends Boss<BlotsPose> {
 
   private *dive(way: number, s: number): Script {
     const [x0, y0] = [this.x, this.y];
-    const at = Math.max(130, Math.min(870, this.prey));
+    const at = Math.max(84, Math.min(916, this.prey));
     const end = Math.max(110, Math.min(890, at + way * 270));
     // Down to the floor where you are, and up again as far as this.
     const path = (u: number): [number, number] => {
@@ -370,8 +523,8 @@ export class Blot extends Boss<BlotsPose> {
     this.sizeTo = STAG;
     yield* this.rest(0.34);
     const times = this.stage > 1 ? 2 : 1;
-    for (let i = 0; i < times; i++) yield* this.charge(i ? 0.62 : 0.8, i === times - 1);
-    yield* this.slump(1.6);
+    for (let i = 0; i < times && !this.got; i++) yield* this.charge(i ? 0.66 : 0.8, i === times - 1);
+    yield* this.slump(2);
   }
 
   private *charge(s: number, last: boolean): Script {
@@ -397,7 +550,7 @@ export class Blot extends Boss<BlotsPose> {
     this.pose.tilt = way * 1.47;
     const from = this.x;
     let next = 0;
-    yield* over(0.86 / this.tempo, (u) => {
+    yield* over((this.stage ? 1 : 1.16) / this.tempo, (u) => {
       const k = u * u * (1.7 - 0.7 * u);
       this.x = from + (x1 - from) * k;
       this.pose.tilt = way * (1.47 + Math.sin(u * 30) * 0.05);
@@ -432,17 +585,19 @@ export class Blot extends Boss<BlotsPose> {
     this.sizeTo = SKULL;
     for (let i = 0; i < times; i++) {
       yield* this.bite(i ? 0.66 : 0.82);
-      if (i === times - 1) break;
+      if (i === times - 1 || this.got) break;
       yield* this.rest(0.32);
       this.down = false;
     }
     // Its teeth are in the floor.
+    if (this.got) return void (yield* this.slump(1.5));
     this.took = 0;
-    for (let i = 0; i < 2 && this.took < ENOUGH; i++) {
-      yield* this.lie(0.46);
+    for (let i = 0; i < 2; i++) {
+      yield* this.lie(0.4, false);
       this.squash(1.05, 0.93);
     }
-    if (this.took < ENOUGH) yield* this.slump(1);
+    const { took } = this;
+    if (took < ENOUGH) yield* this.slump(1.8, took);
   }
 
   private *bite(s: number): Script {
@@ -502,7 +657,7 @@ export class Blot extends Boss<BlotsPose> {
       }
     });
     const times = this.stage > 2 ? 2 : 1;
-    for (let i = 0; i < times; i++) yield* this.hunt(pack, i ? 0.62 : 0.84, i === times - 1);
+    for (let i = 0; i < times && !this.got; i++) yield* this.hunt(pack, i ? 0.66 : 0.84, i === times - 1);
     // Together again.
     const from = pack.map((d) => d.x);
     this.become("puddle", 0.16);
@@ -512,7 +667,7 @@ export class Blot extends Boss<BlotsPose> {
     this.y = FLOOR_Y - FEET.puddle;
     this.down = false;
     this.splat(0.8);
-    yield* this.slump(1.7);
+    yield* this.slump(2);
   }
 
   private *hunt(pack: { x: number; y: number; half: 1 | -1 }[], s: number, last: boolean): Script {
@@ -541,7 +696,7 @@ export class Blot extends Boss<BlotsPose> {
     this.g.fx.shake(9, 0, 1);
     this.squash(0.8, 1.2);
     audio.inside.land(500, 0.7);
-    if (last) return;
+    if (last || this.got) return;
     // Off each other, and back out the way they came.
     this.become("gather", 0.12);
     yield* over(0.46 / this.tempo, (u) => set(met + (out - met) * u, Math.sin(u * Math.PI) * 90));
@@ -564,7 +719,7 @@ export class Blot extends Boss<BlotsPose> {
     });
     this.took = 0;
     this.red = "you";
-    for (let t = 0; t < 7 && this.took < PASS; t += DT) {
+    for (let t = 0; t < 4.8 && this.took < PASS && !this.got; t += DT) {
       shadow.close(this.tempo);
       const q = shadow.at();
       [this.x, this.y] = [q.x, q.y];
@@ -579,7 +734,7 @@ export class Blot extends Boss<BlotsPose> {
     yield* wait(0.14);
     pose.open = 1;
     yield* wait(0.3);
-    yield* this.slump(1.9);
+    yield* this.slump(2.2);
   }
 
   /** It has got you, because you stopped. It is a drawing of a square; and it shuts. */
@@ -607,8 +762,34 @@ export class Blot extends Boss<BlotsPose> {
 
   // --- how it takes it ----------------------------------------------------------------------------------------------------
 
+  /** While it is anything but spilt, there is nothing to it. */
+  strike(b: Box, side: Side, dir?: Dir): Met | null {
+    const met = super.strike(b, side);
+    if (!met) return met;
+    if (dir === "down") this.seat++;
+    const has = this.reeling ? this.took < SPOILS : this.loose ? this.took < ENOUGH : this.red === "you" && this.took < PASS;
+    if (has && this.seat <= SEAT && !(dir === "down" && this.wise)) {
+      this.wise = false;
+      return met;
+    }
+    if (!this.reeling && !this.loose && this.startled < this.stage) {
+      this.startled = this.stage;
+      return met;
+    }
+    this.squash(1.14, 0.88);
+    audio.inside.ink(met.x);
+    return { ...met, sound: undefined, dull: true };
+  }
+
+  stagger(): void {
+    super.stagger();
+    this.loose = false;
+    this.took = this.seat = 0;
+  }
+
   wound(n: number, ox: number, oy: number): boolean {
     this.took += n;
+    this.here += n;
     return super.wound(n, ox, oy);
   }
 
@@ -643,6 +824,7 @@ export class Blot extends Boss<BlotsPose> {
     this.pose.pack = null;
     this.pose.apart = this.pose.tilt = this.flap = this.gape = 0;
     this.sizeTo = 1;
+    this.loose = false;
     for (const s of ["moth", "stag", "skull", "you", "drop"] as const) {
       this.become(s, 0.14);
       yield* wait(0.17);
@@ -654,6 +836,8 @@ export class Blot extends Boss<BlotsPose> {
     const { pose } = this;
     this.t += dt;
     this.shadow.remember();
+    this.had = Math.max(this.had, this.g.player.edgeCount);
+    if (this.g.player.ground && this.seat <= SEAT) this.seat = 0;
     this.aloft = this.g.player.y < HIGH.y ? this.aloft + dt : Math.max(0, this.aloft - 2 * dt);
     pose.morph = Math.min(1, pose.morph + dt / this.turns);
     this.flat *= Math.exp(-9 * dt);

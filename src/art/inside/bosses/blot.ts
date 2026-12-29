@@ -440,6 +440,8 @@ const BEHIND: readonly Knot[] = [
 ];
 /** How far it has to have come for there to be all of that. */
 const COMING = 330;
+/** And how much of the height of that there is: no more than what was shown in amber. */
+const LOW = 0.66;
 
 /** Which it is, or is on the way out of being. */
 const shapeOf = (p: BlotPose): BlotPose["to"] => (p.morph >= 1 ? p.to : p.from);
@@ -454,7 +456,9 @@ function trailing(ctx: Ctx, p: BlotPose, time: number): void {
   const back = p.side === "back";
   const ink = back ? DEEP : THICK;
   const pts = through(
-    BEHIND.map(([x, y, hard], i): Knot => [x * much, y * (0.5 + 0.5 * much) + wander(i * 3.1 + time * 9) * 5 * clamp(-x / 200), hard]),
+    BEHIND.map(
+      ([x, y, hard], i): Knot => [x * much, y * LOW * (0.5 + 0.5 * much) + wander(i * 3.1 + time * 9) * 5 * clamp(-x / 200), hard]
+    ),
     1.6,
     boil(time)
   );
@@ -497,8 +501,8 @@ function trailing(ctx: Ctx, p: BlotPose, time: number): void {
       [-134, -96],
       [-176, -89],
       [-208, -72],
-    ].map(([x, y]) => [x * much, y * (0.5 + 0.5 * much)]);
-    streak(ctx, top, 5.2, 0.92);
+    ].map(([x, y]) => [x * much, y * LOW * (0.5 + 0.5 * much)]);
+    streak(ctx, top, 4.2, 0.92);
   }
   ctx.restore();
 }

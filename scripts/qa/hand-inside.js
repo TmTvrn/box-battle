@@ -77,13 +77,38 @@ window.makeHand = (skill = 1) => {
       return [{ side: "both", t: 1, shape: { kind: "box", x: t.way > 0 ? 0 : 500, y: 0, w: 500, h: 880 } }];
     if (t.kind !== "prints") return [];
     return t.all.flatMap((m) => {
-      const shape = { kind: "box", x: m.x - m.w / 2, y: m.y, w: m.w, h: 44 };
+      // And over it: whoever is in the air above one is on the way down into it.
+      const shape = { kind: "box", x: m.x - m.w / 2, y: m.y - 130, w: m.w, h: 174 };
       const back = m.side === "front" ? "back" : "front";
       const here = m.age < 0 ? t.seeping(m) : m.wet > 0 ? 1 : 0;
       return [...(here ? [{ side: m.side, t: here, shape }] : []), ...(t.coming(m) ? [{ side: back, t: t.coming(m), shape }] : [])];
     });
   };
   const on = (w, s) => w === "both" || w === s;
+  /** How far on the ink was, that is about to go all along the floor, when it last looked. */
+  let rose = 0;
+  /**
+   * All of the floor, on both sides of the page. If there is something up out of it to stand on, that is where to be; and if there
+   * isn't, up in the air is, when it comes. Nothing, if it is no such thing.
+   */
+  const afloat = (now, p, page) => {
+    const sea = now.omens.find((o) => o.side === "both" && o.shape.kind === "box" && o.shape.w > 800 && o.shape.y > 800);
+    const rate = sea ? (sea.t - rose) * 60 : 0;
+    rose = sea?.t ?? 0;
+    if (!sea) return null;
+    const dry = (s) => s.id === "print" && on(s.side, page.side) && s.y < 850;
+    const [it] = page.leaves.filter(dry).sort((a, b) => Math.abs(a.x + a.w / 2 - p.x) - Math.abs(b.x + b.w / 2 - p.x));
+    if (it && it.x > 60 && it.x + it.w < 940) {
+      const dx = it.x + it.w / 2 - p.x;
+      const held = Math.abs(dx) > 50 ? [dx > 0 ? "right" : "left"] : [];
+      if (p.y > it.y && Math.abs(dx) < 230 && jump <= 0) jump = 20;
+      if (jump > 4) held.push("jump");
+      return held;
+    }
+    const left = rate > 0 ? (1 - sea.t) / rate - (LATE / 60) * Math.min(1, 0.4 + skill * 0.6) : 9;
+    if (left < 0.1 && p.ground && vault <= 0) vault = 30;
+    return null;
+  };
 
   /**
    * Somebody who is on their guard until they have missed: what there is of them to go for is only what they have left open, on
@@ -144,6 +169,8 @@ window.makeHand = (skill = 1) => {
     jump--;
     dash--;
     sure--;
+    const up = afloat(now, p, page);
+    if (up) return up;
     const next = coming(now.edges[mine], p);
     if (next && next.s < 0.36 && p.ground && vault <= 0) vault = next.top < 745 ? 30 : 15;
     if (vault > 0) {

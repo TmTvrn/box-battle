@@ -5,7 +5,7 @@ import type { Omen } from "../omen";
 import type { Part } from "../parts";
 
 /** Seconds behind you that it would like to be. */
-const NEAR = 0.92;
+const NEAR = 1.04;
 /** How long it remembers for, in ticks, and how close to you the amber stops. */
 const KEPT = 130;
 const SHORT = 15;
@@ -13,7 +13,7 @@ const SHORT = 15;
 const STAYED = 46;
 const LOST = 1.9;
 /** How far out its red sides are, how far up and down they go, and how wide that is all the way along. */
-const OUT = 48;
+const OUT = 41;
 const HIGH = 25;
 const WIDE = 100;
 
