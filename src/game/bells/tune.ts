@@ -30,7 +30,11 @@ export class Tune {
 
   /** The next of them, if there are any left to play. */
   get due(): Bell | undefined {
-    return this.bells.find((b) => !this.g.melody.lit.includes(b.marks[0]));
+    // Asked for every bell there is, many times a tick, so it doesn't stop to put them in order.
+    const { lit } = this.g.melody;
+    let next: Bell | undefined;
+    for (const b of this.g.arena.bells) if (b.nth && !b.going && !(next && next.nth <= b.nth) && !lit.includes(b.marks[0])) next = b;
+    return next;
   }
 
   update(): void {

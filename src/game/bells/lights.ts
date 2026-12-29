@@ -1,3 +1,4 @@
+import { sift } from "@/engine/sift";
 import { DT } from "@/engine/time";
 import type { Game } from "@/game/game";
 
@@ -87,7 +88,7 @@ export class Lights {
         fx.burst(king.x, king.y, 4, ward.hue, 480);
       }
     }
-    this.all = this.all.filter((f) => f.t < 1);
+    sift(this.all, (f) => f.t < 1);
   }
 
   /** Gathering speed, and over the top of a curve. */

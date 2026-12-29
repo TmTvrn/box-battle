@@ -51,8 +51,11 @@ export function padMenu(game: Game): () => void {
     else (document.activeElement as HTMLElement | null)?.closest<HTMLElement>(".links button")?.blur();
   };
 
+  /** Nothing to press, so there is no need to go and look for it, every frame, while somebody is in the middle of something. */
+  const playing = () => !game.paused && game.scene !== "title" && game.scene !== "done";
+
   /** What the pad is working: a panel, the results, the links, or nothing. */
-  const menu = () => find(".panel, .source") ?? find(".results") ?? (linking ? find(".links") : null);
+  const menu = () => (playing() ? null : (find(".panel, .source") ?? find(".results") ?? (linking ? find(".links") : null)));
 
   const walk = (items: HTMLElement[], by: 1 | -1, sheet: Element | null) => {
     const at = items.indexOf(document.activeElement as HTMLElement);
@@ -132,6 +135,11 @@ export function padMenu(game: Game): () => void {
   const frame = (now: number) => {
     raf = requestAnimationFrame(frame);
     const pads = [...(navigator.getGamepads?.() ?? [])].filter((p) => !!p && p.connected) as Gamepad[];
+    if (!pads.length && !linking && playing()) {
+      held.length = 0;
+      up = way = null;
+      return;
+    }
     const down = (i: number) => pads.some((p) => p.buttons[i]?.pressed);
     const axis = (i: number) => pads.reduce((v, p) => (Math.abs(p.axes[i] ?? 0) > Math.abs(v) ? p.axes[i] : v), 0);
 

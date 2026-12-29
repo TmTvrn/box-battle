@@ -13,8 +13,11 @@ const BODY = {
 const HAND = { fiddle: { catches: 0.022, rocks: 15 }, cello: { catches: 0.036, rocks: 11 }, saw: { catches: 0.04, rocks: 24 } };
 export type Bowed = keyof typeof BODY;
 
+export const BOWS = Object.keys(BODY) as Bowed[];
+
 const bodies: Partial<Record<Bowed, PeriodicWave>> = {};
-const bodyOf = (ctx: AudioContext, who: Bowed): PeriodicWave =>
+/** What each of them is made of. The first time takes a moment, so it is done before they are wanted. */
+export const bodyOf = (ctx: AudioContext, who: Bowed): PeriodicWave =>
   (bodies[who] ??= ctx.createPeriodicWave(new Float32Array(BODY[who].length + 1), new Float32Array([0, ...BODY[who]])));
 
 interface Stroke {

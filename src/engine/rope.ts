@@ -3,6 +3,8 @@ export interface Breeze {
   at(x: number, y: number): readonly [number, number];
 }
 
+const STILL = [0, 0] as const;
+
 /**
  * Something that hangs: a thread, a ribbon, a tail, a row of flags. A few points a fixed way apart, the first
  * of them tied to something. It falls, it is blown about, and it is always a little behind.
@@ -31,28 +33,36 @@ export class Rope {
 
   /** One tick. `end`, if the other end is tied as well. */
   step(x: number, y: number, dt: number, air: Breeze | null, gravity = 1500, end?: readonly [number, number]): void {
-    const n = this.x.length;
-    const [ax, ay] = air ? air.at(this.x[n >> 1], this.y[n >> 1]) : [0, 0];
+    // There are a great many of these, and four goes at each of them a tick, so it is written out plainly.
+    const { x: xs, y: ys, px, py, gap, keep } = this;
+    const n = xs.length;
+    const [ax, ay] = air ? air.at(xs[n >> 1], ys[n >> 1]) : STILL;
+    const gx = ax * dt * dt;
+    const gy = (gravity + ay) * dt * dt;
     for (let i = 1; i < n; i++) {
-      const [vx, vy] = [(this.x[i] - this.px[i]) * this.keep, (this.y[i] - this.py[i]) * this.keep];
-      this.px[i] = this.x[i];
-      this.py[i] = this.y[i];
-      this.x[i] += vx + ax * dt * dt;
-      this.y[i] += vy + (gravity + ay) * dt * dt;
+      const vx = (xs[i] - px[i]) * keep;
+      const vy = (ys[i] - py[i]) * keep;
+      px[i] = xs[i];
+      py[i] = ys[i];
+      xs[i] += vx + gx;
+      ys[i] += vy + gy;
     }
+    px[0] = x;
+    py[0] = y;
     for (let k = 0; k < 4; k++) {
-      this.x[0] = this.px[0] = x;
-      this.y[0] = this.py[0] = y;
-      if (end) [this.x[n - 1], this.y[n - 1]] = end;
+      xs[0] = x;
+      ys[0] = y;
+      if (end) [xs[n - 1], ys[n - 1]] = end;
       for (let i = 1; i < n; i++) {
-        const [dx, dy] = [this.x[i] - this.x[i - 1], this.y[i] - this.y[i - 1]];
-        const d = Math.hypot(dx, dy) || 1;
-        const pull = (d - this.gap) / d / (i === 1 ? 1 : 2);
-        this.x[i] -= dx * pull;
-        this.y[i] -= dy * pull;
+        const dx = xs[i] - xs[i - 1];
+        const dy = ys[i] - ys[i - 1];
+        const d = Math.sqrt(dx * dx + dy * dy) || 1;
+        const pull = (d - gap) / d / (i === 1 ? 1 : 2);
+        xs[i] -= dx * pull;
+        ys[i] -= dy * pull;
         if (i === 1) continue;
-        this.x[i - 1] += dx * pull;
-        this.y[i - 1] += dy * pull;
+        xs[i - 1] += dx * pull;
+        ys[i - 1] += dy * pull;
       }
     }
   }

@@ -1,4 +1,5 @@
 import { wander } from "@/engine/noise";
+import { sift } from "@/engine/sift";
 
 /**
  * The draught. There is always a little, and anything big that goes by, lands or is struck pushes some of it
@@ -35,7 +36,7 @@ export class Wind {
       p.x += p.vx * 0.25 * dt;
       p.y += p.vy * 0.25 * dt;
     }
-    this.puffs = this.puffs.filter((p) => p.t < LIFE + p.r / SPREAD);
+    sift(this.puffs, (p) => p.t < LIFE + p.r / SPREAD);
   }
 
   /** Which way it is blowing here, as an acceleration. Still air is within about 60 of nothing. */
