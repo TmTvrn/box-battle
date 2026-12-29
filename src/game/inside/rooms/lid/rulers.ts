@@ -70,7 +70,7 @@ export const rulers: RoomPlan = {
     "#x         xFx  xBx    x#",
     "#x         xFx  xBx    x#",
     "#x         xFx  xBx    x#",
-    "#x         xFx  xBx    x#",
+    "#x         xFx  xBx  c x#",
     "#          xFx  xBx    x#",
     "#          xFx  xBx    x#",
     "#          xF    B      #",
