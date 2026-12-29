@@ -38,12 +38,9 @@ Everything so far has been tested by bots and measured in Chromium on a computer
 
 ## Inside the box
 
-The second half is being built on a branch, and none of it is published. [INSIDE.md](INSIDE.md) says what it is.
+The second half is on a branch, and none of it is published. [INSIDE.md](INSIDE.md) says what it is.
 
-- [ ] The six faces: rooms, and somebody at the end of each. The Workbasket, the Board and the Spill are done, with THE SHEARS, COMPASS and BLOT. Corrugate and PUNCH are being made again, better. The Post Room is being made.
-- [ ] The rooms of the Lid, with everything from the other five in them.
-- [ ] Two offcuts in every face.
-- [ ] Somebody who only mashes still beats COMPASS, though not quickly. One room of the Board can be done by bouncing on what is red.
+- [ ] When the title is reached for a second time, everything in the box is there: six faces with their rooms, six people to fight, the seam and the stack. What is left is to see whether it holds up when somebody plays it.
 - [ ] The music inside has been measured and never heard.
 - [ ] A person has to play it. How hard it is has only been measured by bots.
 

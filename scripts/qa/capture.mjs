@@ -1,7 +1,6 @@
 /**
  * Photographs every scene of the production build. 01 to 21 are the first act, and 22 on is inside the box: a room of each
- * face, on both sides of the page (the other side is a b), and everybody in the middle of the best thing they do. 28 and
- * 35 are kept for the post room, and who lives in it.
+ * face, on both sides of the page (the other side is a b), and everybody in the middle of the best thing they do.
  *
  * Nothing here is by the clock. A scene waits for what it is a picture of, by name, so that somebody who has been made quicker
  * or slower is still caught doing it. The same build gives the same pictures, to the pixel, so that what has
@@ -247,6 +246,9 @@ const SCENES = {
     window.__BOX__.step(16, ["right", "jump"]);
   },
   "27b-spill-behind": () => window.qa.room("spill-2", 3340, 640, "back", 70),
+  "28-post": () => window.qa.room("post-4", 860, 1860, "front", 96),
+  // It is night round the back, and that is where they are sorted.
+  "28b-post-behind": () => window.qa.room("post-3", 1180, 1420, "back", 60),
   "29-lid": () => {
     window.qa.room("lid-1", 420, 560);
     window.__BOX__.step(2, ["up", "jump"]);
@@ -278,6 +280,12 @@ const SCENES = {
   "34c-blot-skull": () => window.qa.bout("blot", "skull", [500, 700], (b) => b.omens.length && b.omens[0].t > 0.8),
   "34d-blot-skull-behind": () => {
     window.qa.bout("blot", "skull", [500, 700], (b) => b.omens.length && b.omens[0].t > 0.8);
+    window.qa.behind();
+  },
+  // He is over you, and that is how much of the page is his. It is on this side only.
+  "35-stamp": () => window.qa.bout("stamp", "slam", [560, 852], (b) => b.omens[0]?.t > 0.86),
+  "35b-stamp-behind": () => {
+    window.qa.bout("stamp", "slam", [560, 852], (b) => b.omens[0]?.t > 0.86, { hurt: 1 });
     window.qa.behind();
   },
   "36-hand": () => window.qa.bout("hand", "slap", [620, 850], (b) => b.omens[0]?.t > 0.75),
