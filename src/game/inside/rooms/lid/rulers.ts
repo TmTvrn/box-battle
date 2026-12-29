@@ -1,3 +1,4 @@
+import { INSIDE } from "@/game/palette";
 import type { RoomPlan } from "../../room";
 import { Arm } from "../../things/arm";
 import { BAR, C, common, to } from "./common";
@@ -8,6 +9,7 @@ import { BAR, C, common, to } from "./common";
  */
 export const rulers: RoomPlan = {
   ...common,
+  theme: INSIDE.rungs,
   id: "lid-2",
   exits: { "1": "lid-1", "2": "lid-3" },
   things: ({ mark }) => {

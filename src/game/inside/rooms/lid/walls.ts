@@ -1,3 +1,4 @@
+import { INSIDE } from "@/game/palette";
 import type { RoomPlan } from "../../room";
 import { Hung } from "../../things/hung";
 import { Shade } from "../../things/shade";
@@ -9,6 +10,7 @@ import { C, common, to } from "./common";
  */
 export const walls: RoomPlan = {
   ...common,
+  theme: INSIDE.under,
   id: "lid-1",
   exits: { "1": "bottom", "2": "lid-2" },
   things: (r) => {

@@ -20,10 +20,10 @@ import { corrugate, crushed, drift, flats, slats } from "./places/corrugate";
 import { drawer, pencils, roll, rose } from "./places/drafts";
 import { drawingBoard } from "./places/drawingBoard";
 import { bag, hill, hoop, pattern } from "./places/haberdashery";
-import { lid } from "./places/lid";
+import { brim, lid, rungs, sopping, sorted, under } from "./places/lid";
 import { nightShift, postRoom } from "./places/postRoom";
 import { seam } from "./places/seam";
-import { spill } from "./places/spill";
+import { brimming, creased, dry, spill, tipped } from "./places/spill";
 import { workbasket } from "./places/workbasket";
 import { INSIDE, THEMES, type Theme } from "@/game/palette";
 
@@ -63,8 +63,17 @@ export const PLACES = new Map<Theme, Place>([
   [INSIDE.roll, roll],
   [INSIDE.rose, rose],
   [INSIDE.spill, spill],
+  [INSIDE.dry, dry],
+  [INSIDE.tipped, tipped],
+  [INSIDE.creased, creased],
+  [INSIDE.brimming, brimming],
   [INSIDE.post, postRoom],
   [INSIDE.postNight, nightShift],
+  [INSIDE.under, under],
+  [INSIDE.rungs, rungs],
+  [INSIDE.sopping, sopping],
+  [INSIDE.sorted, sorted],
+  [INSIDE.brim, brim],
   [INSIDE.lid, lid],
   [INSIDE.seam, seam],
   [INSIDE.out, boxEdge],

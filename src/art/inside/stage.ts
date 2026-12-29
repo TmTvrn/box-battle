@@ -10,6 +10,7 @@ import { lerp } from "@/engine/math";
 import type { Game } from "@/game/game";
 import type { Spines } from "@/game/inside/room";
 import { on, other, type Side } from "@/game/inside/side";
+import type { Thing } from "@/game/inside/things/thing";
 import { BONE, INK, RED, css, mix, type Theme } from "@/game/palette";
 import { seenFrom } from "@/art/scenery/places";
 import { BRAD, SIZE, THROUGH } from "@/game/tuning";
@@ -117,18 +118,19 @@ function side(ctx: Ctx, g: Game, v: View, alpha: number, s: Side): void {
     inkOver(ctx, "drag", 0.16);
   }
   if (b) omens(ctx, th, b.omens, s);
-  for (const t of page.spines) spines(ctx, th, t, s, v);
-  const things = (behind: boolean) => {
+  const things = (behind: Thing["behind"]) => {
     for (const t of page.things) {
       const { x0, y0, x1, y1 } = t.bounds();
-      if (!!t.behind !== behind || !seen(v, x0, y0, x1 - x0, y1 - y0)) continue;
+      if (t.behind !== behind || !seen(v, x0, y0, x1 - x0, y1 - y0)) continue;
       drawThing(t, { ctx, th, time: g.time, alpha, here: on(t.side, s), side: s });
     }
   };
+  things("far");
+  for (const t of page.spines) spines(ctx, th, t, s, v);
   things(true);
   card(ctx, th, page.leaves, s, v, (x) => page.wet(x, s));
   if (g.inside.room) deepen(ctx, th, g.inside.room, v);
-  things(false);
+  things(undefined);
   for (const q of page.brads) {
     if (!seen(v, q.x - 40, q.y - 40, 80, 80)) continue;
     if (on(q.side, s))

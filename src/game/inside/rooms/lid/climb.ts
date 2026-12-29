@@ -1,3 +1,4 @@
+import { INSIDE } from "@/game/palette";
 import type { RoomPlan } from "../../room";
 import { Arm } from "../../things/arm";
 import { Dawn } from "../../things/dawn";
@@ -13,6 +14,7 @@ import { BAR, between, C, common, to, up } from "./common";
  */
 export const climb: RoomPlan = {
   ...common,
+  theme: INSIDE.brim,
   id: "lid-5",
   exits: { "1": "lid-4", "2": "hand" },
   things: (r) => {

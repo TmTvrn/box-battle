@@ -27,8 +27,8 @@ export interface Thing {
   readonly kind: string;
   /** Which side of the page it can be touched on. */
   side: Where;
-  /** Drawn behind the card, and not over it: what holds something up, and not the thing itself. */
-  readonly behind?: true;
+  /** Drawn behind the card, and not over it: what holds something up, and not the thing itself. `far` is behind the thorns as well. */
+  readonly behind?: true | "far";
   /** Still here when the fight in this room is over, because it is part of the room. */
   readonly built?: true;
   /** What of it can be stood on. It moves these itself, with `carry`. */
