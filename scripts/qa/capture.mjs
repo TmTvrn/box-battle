@@ -288,9 +288,9 @@ const SCENES = {
     window.qa.bout("stamp", "slam", [560, 852], (b) => b.omens[0]?.t > 0.86, { hurt: 1 });
     window.qa.behind();
   },
-  "36-hand": () => window.qa.bout("hand", "slap", [620, 850], (b) => b.omens[0]?.t > 0.75),
+  "36-hand": () => window.qa.bout("hand", "slap", [620, 850], (b) => b.omens[0]?.t > 0.75, { args: [1] }),
   // On the way in, all of each of them in the window, and one of them on your side.
-  "36b-both-hands": () => window.qa.bout("hand", "clap", [500, 420], (b) => b.one.sharp && b.one.x > 150, { hurt: 2 }),
+  "36b-both-hands": () => window.qa.bout("hand", "clap", [500, 420], (b) => b.one.x > 60 && b.one.size > 1, { hurt: 2, args: [1] }),
 
   "37-top-of-the-seam": () => {
     window.qa.room("seam-top", 480, 860, "front", 1);
