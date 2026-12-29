@@ -26,8 +26,8 @@ interface Hold {
 }
 
 export interface HungPlan extends Hold {
-  /** What it is: a reel of thread; a cushion with pins in the bottom of it; or only a strip to stand on. */
-  as: "reel" | "cushion" | "strip";
+  /** What it is: a reel of thread; a cushion with pins in the bottom of it; only a strip to stand on; or a piece of wall. */
+  as: "reel" | "cushion" | "strip" | "wall";
   /** The left of it, and how big. Its thread goes from over the middle of it, up to there, and on to wherever it is tied. */
   x: number;
   w: number;

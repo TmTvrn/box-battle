@@ -25,6 +25,8 @@ export interface ArmPlan extends Turn, Spot {
   ends?: number;
   /** How wide what you stand on is; or, at 0, there is a brad there instead. */
   w?: number;
+  /** Every other one of them is behind, and the rest in front. */
+  split?: true;
   /** It goes a step at a time, this many to a lap, and is still for so much of each. */
   steps?: number;
   still?: number;
@@ -66,9 +68,11 @@ export class Arm implements Thing {
     this.side = plan.side ?? "both";
     this.ends = plan.ends ?? 2;
     const w = plan.w ?? 120;
-    for (let i = 0; i < this.ends; i++)
-      if (w) this.leaves.push({ ...slab("arm", "here", false, 0, 0, w, LEDGE_H), side: this.side });
-      else this.pins.push(makeBrad(0, 0, this.side));
+    for (let i = 0; i < this.ends; i++) {
+      const side = !plan.split ? this.side : i % 2 ? "back" : "front";
+      if (w) this.leaves.push({ ...slab("arm", "here", false, 0, 0, w, LEDGE_H), side });
+      else this.pins.push(makeBrad(0, 0, side));
+    }
     brads.push(...this.pins);
     this.put(0);
     for (const s of this.leaves) s.dx = 0;

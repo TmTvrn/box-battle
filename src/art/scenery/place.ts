@@ -119,6 +119,8 @@ export interface Place extends Record<Depth, Paint> {
   leans?: number;
   /** How much light there still is in the air: 1, unless it says. Less at every corner, and it comes back on the way down. */
   air?: number;
+  /** Inside the box: what it is like on the back of the page, if that is somewhere else. Its own place goes with this theme. */
+  back?: Theme;
   /** What you stand on here is made of this, and not of card. */
   facing?: Facing;
   /** What hangs here and moves by itself, made afresh each time you arrive. A handful, none of it where a bell hangs. */

@@ -11,6 +11,7 @@ import type { Game } from "@/game/game";
 import type { Spines } from "@/game/inside/room";
 import { on, other, type Side } from "@/game/inside/side";
 import { BONE, INK, RED, css, mix, type Theme } from "@/game/palette";
+import { seenFrom } from "@/art/scenery/places";
 import { BRAD, SIZE, THROUGH } from "@/game/tuning";
 import { THORN } from "@/game/world/thorns";
 import { boss } from "./bosses/cast";
@@ -28,8 +29,9 @@ import { drawThing } from "./things/index";
  */
 export function stage(ctx: Ctx, g: Game, v: View, alpha: number): void {
   const { page } = g.inside;
-  const r = page.since * THROUGH.ripple;
-  const far = Math.max(page.x - v.x0, v.x1 - page.x) + Math.max(page.y - v.y0, v.y1 - page.y);
+  const { theme } = g.backdrop;
+  const { r, far } = ripple(g, v.x0, v.y0);
+  const now = seenFrom(theme, page.side);
   if (r >= far) side(ctx, g, v, alpha, page.side);
   else {
     side(ctx, g, v, alpha, other(page.side));
@@ -37,14 +39,29 @@ export function stage(ctx: Ctx, g: Game, v: View, alpha: number): void {
     ctx.beginPath();
     blob(ctx, page.x, page.y, r + 6, 12, 5);
     ctx.clip();
-    ctx.fillStyle = css(g.backdrop.theme.field);
+    ctx.fillStyle = css(now.field);
     ctx.fillRect(v.x0 - 40, v.y0 - 40, SIZE + 80, SIZE + 80);
     behindIt(ctx, g);
     side(ctx, g, v, alpha, page.side);
     ctx.restore();
-    lifted(ctx, g.backdrop.theme, page.x, page.y, r, r / far);
+    lifted(ctx, now, page.x, page.y, r, r / far);
   }
+  // Whoever is there is in the light that there is on that side.
+  g.backdrop.theme = now;
   people(ctx, g, alpha);
+  g.backdrop.theme = theme;
+}
+
+/** How far the turning over has got, and how far it has to go to be over all of a window that begins here. */
+function ripple(g: Game, x0: number, y0: number): { r: number; far: number } {
+  const { page } = g.inside;
+  const far = Math.max(page.x - x0, x0 + SIZE - page.x) + Math.max(page.y - y0, y0 + SIZE - page.y);
+  return { r: page.since * THROUGH.ripple, far };
+}
+/** Which side of the page the edges of the window are still on. */
+export function outer(g: Game, x0: number, y0: number): Side {
+  const { r, far } = ripple(g, x0, y0);
+  return r >= far ? g.inside.page.side : other(g.inside.page.side);
 }
 
 /**
@@ -89,8 +106,9 @@ export const backWith = (paint: typeof behindIt): void => void (behindIt = paint
 /** The room, as it is on one side of the page. */
 function side(ctx: Ctx, g: Game, v: View, alpha: number, s: Side): void {
   const { page, boss: b } = g.inside;
-  const { theme: th } = g.backdrop;
-  if (s === "back") {
+  const { theme } = g.backdrop;
+  const th = seenFrom(theme, s);
+  if (s === "back" && th === theme) {
     // Round the back it is another sheet, in the other ink, and rougher.
     ctx.fillStyle = css(mix(th.wall, th.tint, 0.36), 0.5);
     ctx.beginPath();

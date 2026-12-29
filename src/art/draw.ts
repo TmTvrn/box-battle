@@ -10,7 +10,7 @@ import { hypercube } from "@/art/characters/solids/hypercube";
 import { solidLanes, solids } from "@/art/characters/solids/solids";
 import { doorLight } from "@/art/inside/door";
 import { insideHud } from "@/art/inside/hud";
-import { backWith, stage } from "@/art/inside/stage";
+import { backWith, outer, stage } from "@/art/inside/stage";
 import { table } from "@/art/inside/table";
 import { core } from "@/art/king/core";
 import { partsAhead } from "@/art/king/ahead";
@@ -27,6 +27,7 @@ import type { Ctx } from "@/art/paper/pen";
 import { behind, inFront, viewpoint } from "@/art/scenery/backdrop";
 import { motes } from "@/art/scenery/light";
 import type { Viewpoint } from "@/art/scenery/parallax";
+import { seenFrom } from "@/art/scenery/places";
 import { fitPrints, printAhead, printed } from "@/art/scenery/prints";
 import { bells } from "@/art/world/bells/bells";
 import { effects, lights, rings, streaks } from "@/art/world/effects";
@@ -71,7 +72,7 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
   ctx.rect(left, top, right - left, SIZE * 2);
   // A room that is about to be folded up is copied off here, all of it.
   if (!g.inside.stack.table) ctx.clip();
-  through(ctx, g, (th) => behind(ctx, g, th, from));
+  through(ctx, g, (th) => behind(ctx, g, g.inside.on ? seenFrom(th, outer(g, cx, cy)) : th, from));
   // The flash is behind everyone: the world whites out and the figures stay sharp against it.
   if (fx.flash > 0) {
     ctx.fillStyle = css(theme.text, Math.min(1, fx.flash * 1.4));
@@ -152,14 +153,14 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
 function within(ctx: Ctx, g: Game, scale: number, alpha: number, cx: number, cy: number, from: Viewpoint): void {
   backWith(() => {
     ctx.translate(cx, cy);
-    behind(ctx, g, g.backdrop.theme, from);
+    behind(ctx, g, seenFrom(g.backdrop.theme, g.inside.page.side), from);
     ctx.translate(-cx, -cy);
   });
   ctx.save();
   ctx.translate(-cx, -cy);
   stage(ctx, g, { x0: cx, y0: cy, x1: cx + SIZE, y1: cy + SIZE }, alpha);
   ctx.restore();
-  inFront(ctx, g, g.backdrop.theme, from);
+  inFront(ctx, g, seenFrom(g.backdrop.theme, outer(g, cx, cy)), from);
   motes(ctx, g, from, true);
   const { table: dealing } = g.inside.stack;
   if (dealing) table(ctx, g, dealing, scale);

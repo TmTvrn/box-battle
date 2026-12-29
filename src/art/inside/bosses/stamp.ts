@@ -78,13 +78,13 @@ const BLOCK: Knot[] = [
   [0, FOOT],
 ];
 
-/** The outline of what he prints with: straight along the top, and points all along the bottom. */
-function rubber(time: number): Pt[] {
+/** The outline of what he prints with: straight along the top, and points all along the bottom, if they are out. Otherwise it is only flat. */
+function rubber(time: number, sharp: number): Pt[] {
   const n = 11;
   const w = HALF - 7;
   const low: Pt[] = Array.from({ length: n * 2 + 1 }, (_, i): Pt => {
     const x = w - (i / (n * 2)) * w * 2;
-    return [x, FOOT + (i % 2 ? RUBBER + 1 + wander(i * 1.3 + time) : 9)];
+    return [x, FOOT + (i % 2 ? RUBBER + sharp + wander(i * 1.3 + time) * (0.3 + sharp * 0.7) : RUBBER - 1 - (RUBBER - 10) * sharp)];
   });
   return [[-w, FOOT - 6], [w, FOOT - 6], ...low];
 }
@@ -115,10 +115,14 @@ function pieces(p: StampPose, time: number): { all: Piece[]; eye: Piece } {
   const capRim = kept("cap", CAP, 0.8);
   const tashRim = kept("tash", TASH, 0.5);
   const handleAt = loose(p, place(0, down), 1, 40, -190, 0.3);
-  const headAt = loose(p, place(0, down - p.wind * 3 - 13 * p.hurt), 2, -60, -260, 0.75);
+  const { x: capX, y: capY, a: capA } = p.cap ?? { x: 0, y: 0, a: 0 };
+  // It turns about the middle of itself, and not about his feet.
+  const capped = place(capX, down - p.wind * 3 - 13 * p.hurt + capY - 180, capA).translateSelf(0, 180);
+  const headAt = loose(p, capped, 2, -60, -260, 0.75);
   const tashAt = loose(p, place(0, down + p.wind * 2 + 5 * p.hurt), 3, 110, -170, 0.5);
   const blockPts = through(mirrored(BLOCK), 1.1, 5, 8);
-  const redPts = rubber(0);
+  const sharp = p.sharp ?? 1;
+  const redPts = rubber(0, sharp);
 
   const block = (rim: Rim, at: DOMMatrix): Piece => ({
     rim,
@@ -136,7 +140,7 @@ function pieces(p: StampPose, time: number): { all: Piece[]; eye: Piece } {
     rim,
     at,
     paint: () => {},
-    red: (ctx, light) => printer(ctx, rim.path, light, p.inked),
+    red: (ctx, light) => printer(ctx, rim.path, light, p.inked, sharp),
   });
   const whole = (pts: Pt[], way?: number) => rimOf(way ? split(pts, way) : clockwise([...pts]));
   const body: Piece[] =
@@ -482,10 +486,12 @@ function label(ctx: Ctx, light: Pt): void {
   ctx.restore();
 }
 
-/** What hurts. Wet, it shines, and some of it runs. */
-function printer(ctx: Ctx, rim: Path2D, light: Pt, inked: number): void {
+/** What he prints with. Wet, it shines, and some of it runs. It is as dark as old ink until he means it, and then it is red. */
+function printer(ctx: Ctx, rim: Path2D, light: Pt, inked: number, sharp: number): void {
+  const [dull, dark] = [mix(BLOOD, INK, 0.5), mix(BLOOD, INK, 0.68)];
+  const [face, root] = [mix(dull, RED, sharp), mix(dark, mix(RED, BLOOD, 0.7), sharp)];
   if (inked > 0.05) {
-    ctx.fillStyle = css(mix(RED, BLOOD, 0.25));
+    ctx.fillStyle = css(mix(dull, mix(RED, BLOOD, 0.25), sharp));
     for (const [i, x] of [-62, -18, 44, 74].entries()) {
       const long = (12 + ((i * 7) % 11)) * inked;
       ctx.beginPath();
@@ -505,11 +511,11 @@ function printer(ctx: Ctx, rim: Path2D, light: Pt, inked: number): void {
   ctx.clip(rim);
   ctx.beginPath();
   ctx.rect(-HALF, FOOT - 10, HALF * 2, RUBBER + 20);
-  ink(ctx, RED, 0.3 * (1 - inked));
-  ctx.fillStyle = css(mix(RED, BLOOD, 0.7));
+  ink(ctx, face, 0.3 * (1 - inked * sharp));
+  ctx.fillStyle = css(root);
   ctx.fillRect(-HALF, FOOT - 8, HALF * 2, 12);
   if (inked > 0.05) {
-    ctx.fillStyle = css(BONE, 0.75 * inked);
+    ctx.fillStyle = css(BONE, (0.25 + 0.5 * sharp) * inked);
     for (let i = 0; i < 9; i++) ctx.fillRect(-84 + i * 19 + wander(i) * 4, FOOT + 6, 8 + wander(i + 7) * 4, 2.2);
   }
   ctx.restore();

@@ -1,4 +1,5 @@
 import { wait, type Script } from "@/engine/script";
+import type { Box } from "@/engine/shapes";
 import type { Side, Where } from "../../side";
 import { FIGURE } from "../boss";
 import { over, smooth } from "../moves";
@@ -15,6 +16,10 @@ export const GRIPS = {
   point: { fingers: [1, 0, 1, 1, 1], spread: 0 },
   pinch: { fingers: [0.55, 0.55, 0.3, 0.24, 0.2], spread: 0.3 },
   limp: { fingers: [0.4, 0.5, 0.56, 0.6, 0.66], spread: 0.2 },
+  /** One finger, up. */
+  tut: { fingers: [0.9, 0, 0.92, 0.96, 1], spread: 0 },
+  /** Its fingers between somebody else's. */
+  locked: { fingers: [0.5, 0.4, 0.44, 0.48, 0.52], spread: 0.75 },
 } as const;
 export type Grip = keyof typeof GRIPS;
 
@@ -26,15 +31,33 @@ export const HALF = 104;
 const FIRST = { aside: 82, tip: 270 } as const;
 /** Fingers down. */
 export const DOWN = Math.PI;
+/** How thick the red is that a box of it is made up of. */
+const THICK = 40;
+
+/** All of a box, as rows of red. */
+function filled({ x0, y0, x1, y1 }: Box): Part[] {
+  const r = Math.min(THICK, (x1 - x0) / 2, (y1 - y0) / 2);
+  const n = Math.max(1, Math.ceil((y1 - y0 - r * 2) / (r * 1.4)));
+  return Array.from({ length: n + 1 }, (_, i) => {
+    const y = y0 + r + ((y1 - y0 - r * 2) * i) / n;
+    return { x: x0 + r, x2: x1 - r, y, y2: y, r };
+  });
+}
 
 export class Glove {
   readonly pose: HandPose;
   grip: Grip = "open";
   /** The red of it is out, and it is coming. */
   sharp = false;
+  /** All of the page that it has under it, while it hurts, if that isn't only its fingers. */
+  area: Box | null = null;
   /** How far up off the page it is: 0 is flat on it. */
   lift = 1;
   liftTo = 1;
+  /** How large, beside how large it is when it is only hanging about. */
+  size = 1;
+  /** How far open its eye is, unless it is being struck. */
+  wakes = 1;
   /** Somewhere it drifts about when it has nothing to do. */
   home = { x: 500, y: 250 };
   here = true;
@@ -59,7 +82,8 @@ export class Glove {
   /** So far along the fingers from the middle of the palm, and so far to the side of that where the thumb is. */
   at(along: number, aside = 0): [number, number] {
     const [u, v] = this.way;
-    const k = -aside * this.pose.which;
+    const k = -aside * this.pose.which * this.size;
+    along *= this.size;
     return [this.x + u * along - v * k, this.y + v * along + u * k];
   }
 
@@ -68,19 +92,28 @@ export class Glove {
     return this.at(FIRST.tip, FIRST.aside);
   }
 
+  /** Which way it has to be turned for its first finger to be pointing right at there, and not only the middle of it. */
+  towards(x: number, y: number): number {
+    const [dx, dy] = [x - this.x, y - this.y];
+    const aside = -FIRST.aside * this.pose.which * this.size;
+    const d = Math.max(Math.hypot(dx, dy), Math.abs(aside) + 1);
+    return Math.atan2(dy, dx) - Math.asin(aside / d) + Math.PI / 2;
+  }
+
   body(): Part[] {
     if (!this.here || this.lift > 0.7) return [];
     const { x, y, grip } = this;
-    const palm = { x, y, r: 108 };
-    if (grip === "fist" || grip === "limp") return [palm, this.capsule(80, 110, 0, 88)];
+    const palm = { x, y, r: 108 * this.size };
+    if (grip === "fist" || grip === "limp" || grip === "locked") return [palm, this.capsule(80, 110, 0, 88)];
     if (grip === "point") return [palm, this.capsule(100, FIRST.tip - 10, FIRST.aside, 30)];
     if (grip === "pinch") return [palm, this.capsule(100, 190, 0, 70)];
     return [palm, this.capsule(100, REACH - 70, 0, 74)];
   }
 
-  /** The fingers are what hurts, and never the palm. */
+  /** The fingers are what hurts, and never the palm; but when it has come down flat, that is all of it. */
   edges(): Part[] {
     if (!this.here || !this.sharp) return [];
+    if (this.area) return filled(this.area);
     if (this.grip === "point") return [this.capsule(150, FIRST.tip + 8, FIRST.aside, 24)];
     if (this.grip === "fist") return [this.capsule(100, 120, 0, 80)];
     return [this.capsule(60, REACH - 60, 0, 82)];
@@ -88,7 +121,7 @@ export class Glove {
 
   private capsule(from: number, to: number, aside: number, r: number): Part {
     const [[x, y], [x2, y2]] = [this.at(from, aside), this.at(to, aside)];
-    return { x, y, x2, y2, r };
+    return { x, y, x2, y2, r: r * this.size };
   }
 
   /** Every tick: into whatever it is being made into, and looking where it is looking. */
@@ -109,6 +142,8 @@ export class Glove {
     pose.sx += (1 - pose.sx) * k * 0.6;
     pose.sy += (1 - pose.sy) * k * 0.6;
     pose.lift = this.lift;
+    pose.size = this.size;
+    pose.open += (this.wakes - pose.open) * k;
     pose.sharp = (pose.sharp ?? 0) + ((this.sharp || pose.wind ? 1 : 0) - (pose.sharp ?? 0)) * k;
     [pose.x, pose.y] = [this.x, this.y];
   }

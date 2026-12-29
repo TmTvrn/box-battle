@@ -116,6 +116,10 @@ export interface StampPose extends Figure {
   pressed: number;
   /** How wet the face of him is, 0 to 1. */
   inked: number;
+  /** How far the red is out, underneath: 0 to 1, and 1 if you don't say. At 0 it is only rubber, dark and flat, and he is only sitting there. */
+  sharp?: number;
+  /** Where his cap has got to from where it goes, and how far round, if it isn't on him. */
+  cap?: { x: number; y: number; a: number };
 }
 
 /** A glove. The palm is about 230 across. `x, y` is the middle of the palm. Which hand it is says enough: `face` is not looked at. */
@@ -132,6 +136,8 @@ export interface HandPose extends Figure {
   sharp?: number;
   /** How far up off the page it is: 0 is flat on it. */
   lift: number;
+  /** How large it is, if it isn't as large as that. */
+  size?: number;
 }
 
 /** The first of them, and the other one if there is one yet. */
