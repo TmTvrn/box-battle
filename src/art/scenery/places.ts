@@ -17,7 +17,9 @@ import { fallingPaper } from "./places/fallingPaper";
 import { boxEdge } from "./places/boxEdge";
 import { boxBottom } from "./places/boxBottom";
 import { corrugate, crushed, drift, flats, slats } from "./places/corrugate";
+import { drawer, pencils, roll, rose } from "./places/drafts";
 import { drawingBoard } from "./places/drawingBoard";
+import { bag, hill, hoop, pattern } from "./places/haberdashery";
 import { lid } from "./places/lid";
 import { nightShift, postRoom } from "./places/postRoom";
 import { seam } from "./places/seam";
@@ -51,7 +53,15 @@ export const PLACES = new Map<Theme, Place>([
   [INSIDE.flats, flats],
   [INSIDE.drift, drift],
   [INSIDE.workbasket, workbasket],
+  [INSIDE.hoop, hoop],
+  [INSIDE.hill, hill],
+  [INSIDE.bag, bag],
+  [INSIDE.pattern, pattern],
   [INSIDE.board, drawingBoard],
+  [INSIDE.pencils, pencils],
+  [INSIDE.drawer, drawer],
+  [INSIDE.roll, roll],
+  [INSIDE.rose, rose],
   [INSIDE.spill, spill],
   [INSIDE.post, postRoom],
   [INSIDE.postNight, nightShift],

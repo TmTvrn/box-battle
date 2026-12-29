@@ -303,7 +303,7 @@ draws<Torn>("torn", ({ at: { x, y, w, h } }, { ctx, th, here }) => {
 });
 
 /** All the way round, as something tears: in long slow bites, and none of the corners. `out` is how far beyond the hole. */
-function tear({ x, y, w, h }: Hollow, out: number, rag: number, seed: number): Path2D {
+export function tear({ x, y, w, h }: Pick<Hollow, "x" | "y" | "w" | "h">, out: number, rag: number, seed: number): Path2D {
   const it = new Path2D();
   const n = Math.round((w + h) / 9);
   for (let i = 0; i <= n; i++) {

@@ -148,7 +148,17 @@ export const INSIDE = {
   flats: dark("#1b1513", "#382c26", "#504136", "#8b7259", "#66203b", "#b69a78", "#746c70"),
   drift: dark("#181110", "#2f221e", "#46342a", "#7f6048", "#66203b", "#966f52", "#6f5e5c"),
   workbasket: dark("#0e1d27", "#1a3442", "#284c5e", "#4a7488", "#5b2136", "#6d99aa", "#b79c86"),
+  /** The rest of what is in it, out of the same cloth: held up to the light, by night, a long way down in, and out on the table. */
+  hoop: dark("#101e2a", "#1d3546", "#2c4e63", "#50788e", "#5b2136", "#7aa4b4", "#b89a80"),
+  hill: dark("#0f1a2c", "#1b2f49", "#294868", "#4a6d90", "#5b2136", "#6c93b8", "#b88f8e"),
+  bag: dark("#0c1c22", "#18343c", "#254d57", "#467682", "#5b2136", "#74a6ae", "#b7a088"),
+  pattern: dark("#0f1b24", "#1c313f", "#2a4858", "#4b7084", "#5b2136", "#7096a6", "#b79c86"),
   board: dark("#0a1640", "#13307e", "#1e46a4", "#587ace", "#5b2140", "#5f8cea", "#cdd8f2"),
+  /** And what else there is to draw with, in the same blue: early, by daylight, a long way in, and late. */
+  pencils: dark("#0c1a48", "#173688", "#234fae", "#5c80d2", "#5b2140", "#6d9aee", "#d2dcf2"),
+  drawer: dark("#0b1b4a", "#163a86", "#2354a8", "#5a86d0", "#5b2140", "#6ba2ea", "#cfe0f2"),
+  roll: dark("#0b1544", "#152f80", "#2147a4", "#5a79cc", "#5b2140", "#6a92ec", "#d2daf4"),
+  rose: dark("#0a123a", "#142770", "#203e98", "#566fc4", "#5b2140", "#6680e4", "#d0d4f4"),
   spill: dark("#090a10", "#4c5365", "#363c4b", "#2a2e3c", "#7a1c2e", "#a3acbf", "#7d879d"),
   /** The post room is in daylight. */
   post: {

@@ -1,8 +1,12 @@
 import { INSIDE } from "@/game/palette";
+import { CELL } from "@/game/tuning";
 import { Compass } from "../bosses/compass";
 import type { Face } from "../faces";
 import type { RoomPlan } from "../room";
 import { Arm } from "../things/arm";
+import { Drafter, Practise } from "../things/drafter";
+import { Kept } from "../things/kept";
+import { Opening } from "../things/opening";
 import { Wheel } from "../things/wheel";
 
 /**
@@ -17,12 +21,25 @@ const BAR = (7 * 60) / 132;
 /** A clock, that stops for you on every beat; and then half of a far larger one, that only goes while you are on it. */
 const first: RoomPlan = {
   ...common,
+  theme: INSIDE.pencils,
   id: "board-1",
   exits: { "1": "bottom", "2": "board-2" },
-  things: ({ mark }) => [
-    new Arm({ ...mark("A"), r: 460, lap: 4 * BAR, steps: 4, still: 0.2, ends: 4 }),
-    new Arm({ ...mark("C"), r: 560, lap: -3.5 * BAR, from: 0.5, ends: 1, waits: 1.75 * BAR }),
-  ],
+  things: ({ g, mark, from }) => {
+    const half = new Arm({ ...mark("C"), r: 560, lap: -3.5 * BAR, from: 0.5, ends: 1, waits: 1.75 * BAR });
+    return [
+      new Kept("plan", 5.4, 6.6, 112, -0.06),
+      new Kept("square", 14, 11, 120, 0.14),
+      new Opening("peeled", { x: 34, y: 14, w: 9, h: 7 }),
+      new Kept("gears", 41, 28, 170),
+      new Kept("net", 38.6, 17.4, 74, 0.2),
+      new Kept("curve", 80, 26, 140, 0.4),
+      new Kept("gears", 57, 27.6, 150, 0.3),
+      new Arm({ ...mark("A"), r: 460, lap: 4 * BAR, steps: 4, still: 0.2, ends: 4 }),
+      half,
+      // Nobody knew where this one was going to go, until she came along and drew it.
+      ...(from === "board-2" ? [] : [new Drafter(g, { arm: half, size: 0.62, past: 27 * CELL, takes: 2.6 })]),
+    ];
+  },
   map: [
     "########################################################################################",
     "########################################################################################",
@@ -65,12 +82,28 @@ const first: RoomPlan = {
 /** A rung of the ladder: half a turn to a bar, and on the first beat of it all of them are still, end to end. */
 const rung = { r: 180, lap: 2 * BAR, steps: 2, still: 0.3, from: 0.25 } as const;
 
-/** A ladder of them, that hand you over at the moment that they meet; and then a paddle wheel, with a way past only through the page. */
+/**
+ * A ladder of them, that hand you over at the moment that they meet: there is a sheet across the front of it, half of the way up, and
+ * the one in the middle goes round behind that. It is what catches you, if you come off the last of them. And then a paddle wheel, with a way past only through the page. */
 const second: RoomPlan = {
   ...common,
+  theme: INSIDE.drawer,
   id: "board-2",
   exits: { "1": "board-1", "2": "board-3" },
   things: ({ mark }) => [
+    new Kept("net", 7, 36.4, 104, -0.1),
+    new Kept("gears", 8, 11.6, 150),
+    // The first that anybody sees of her here is that somebody is practising, a long way in.
+    new Opening("peeled", { x: 46, y: 28, w: 14, h: 13 }),
+    new Practise({
+      about: [
+        { x: 50.6 * CELL, y: 34.6 * CELL },
+        { x: 55.6 * CELL, y: 34.6 * CELL },
+      ],
+      r: 74,
+      size: 0.46,
+    }),
+    new Kept("square", 38, 36, 150, 0.1),
     new Arm({ ...mark("A"), ...rung, side: "front" }),
     new Arm({ ...mark("C"), ...rung, lap: -rung.lap, side: "back" }),
     new Arm({ ...mark("D"), ...rung, side: "front" }),
@@ -96,31 +129,31 @@ const second: RoomPlan = {
     "#                       ########                       ########",
     "#                       ########                       ########",
     "#                           ####                              #",
-    "#                           ####                              #",
-    "#                D          ####                              #",
-    "#                           ####                              #",
-    "#                           ####                              #",
-    "#                           ####                              #",
-    "#      c                    ####                              #",
-    "#                           ####                              #",
-    "#                           ####                              #",
-    "#                           ####                              #",
-    "#                           ####                              #",
-    "#                    C      ####                              #",
+    "#                           ####x                             #",
+    "#                D          ####x                             #",
+    "#                           ####x                             #",
+    "#    c                      ####x                             #",
+    "#                           ####x                             #",
+    "#                           ####x                             #",
+    "#                           ####x                             #",
+    "#                           ####x                             #",
+    "#xxxxxxxxxxx                ####x                             #",
+    "#FFFFFFFFFFFFFFFFFFFFFFFFFFF####x                             #",
+    "#                    C      ####x                             #",
     "####                        ####                              #",
-    "####                                                          #",
-    "####                                                          #",
-    "####                                                          #",
-    "####                                                          #",
-    "1                                                             #",
-    "1                                                             #",
-    "1                                                             #",
-    "1                A                                            #",
-    "1                                                             #",
-    "1                                                             #",
-    "1                                                             #",
-    "1                                                             #",
-    "1   S                                                         #",
+    "####                        ####                              #",
+    "####                        ####                              #",
+    "####                        ####                              #",
+    "####                        ####                              #",
+    "1                           ####                              #",
+    "1                           ####                              #",
+    "1                           ####                              #",
+    "1                A          ####                              #",
+    "1                           ####                              #",
+    "1                           ####                              #",
+    "1                           ####                              #",
+    "1                           ####                              #",
+    "1   S                       ####                              #",
     "###############################                               #",
     "###############################                               #",
     "###############################                               #",
@@ -130,9 +163,15 @@ const second: RoomPlan = {
 /** Straight up. There are other things that go round in circles. */
 const third: RoomPlan = {
   ...common,
+  theme: INSIDE.roll,
   id: "board-3",
   exits: { "1": "board-2", "2": "board-4" },
   things: ({ mark, brads }) => [
+    new Kept("plan", 18.4, 84, 104, 0.07),
+    new Kept("gears", 7, 68, 130),
+    new Kept("net", 5, 43, 84, 0.16),
+    new Opening("peeled", { x: 8, y: 34, w: 10, h: 9 }),
+    new Kept("curve", 7.4, 12, 130, -0.3),
     new Arm({ ...mark("A"), r: 140, lap: 3 * BAR, ends: 3, w: 0 }, brads),
     new Wheel({ ...mark("C"), round: 190, lap: BAR, side: "front", drawn: true }),
     new Wheel({ ...mark("C"), round: 190, lap: -BAR, from: 0.5, side: "back", drawn: true }),
@@ -241,31 +280,72 @@ const third: RoomPlan = {
 /** How long the arm that carries the flower would take to go right round. It is only ever let go half of the way. */
 const PETALS = 3.5 * BAR;
 
-/** The whole works: down one side of it and up the other, and then the one thing in here that was only drawn to be looked at. */
+/** How far through the flower the front half of it goes, and how far through it the half behind begins: next to it, end to end. */
+const JOIN = [0.25, 0.325] as const;
+
+/**
+ * The whole works: down one side of it and up the other, and then the one thing in here that was only drawn to be looked at. She got
+ * half of it done on this side of the page, and did the rest on the other.
+ */
 const fourth: RoomPlan = {
   ...common,
+  theme: INSIDE.rose,
   id: "board-4",
   exits: { "1": "board-3", "2": "compass" },
-  things: ({ mark }) => [
-    new Arm({ ...mark("A"), r: 520, lap: -4 * BAR, ends: 8, w: 110 }),
-    new Arm({ ...mark("A"), r: 250, lap: 2 * BAR, ends: 4, w: 96 }),
-    new Wheel({ ...mark("C"), round: 100, lap: BAR, side: "front", drawn: true }),
-    // Two of them, one on the end of the other, and what they draw between them is a flower.
-    new Arm({ ...mark("D"), r: 130, lap: -PETALS / 3, from: 0.25, ends: 1, on: { r: 230, lap: PETALS, from: 0.25 }, waits: PETALS / 2 }),
-    new Wheel({ ...mark("G"), round: 50, lap: BAR, side: "front", drawn: true }),
-    new Wheel({ ...mark("G"), round: 50, lap: -BAR, from: 0.5, side: "back", drawn: true }),
-  ],
+  things: ({ g, mark }) => {
+    const petals = (side: "front" | "back", u0: number, u1: number) =>
+      new Arm({
+        ...mark("D"),
+        side,
+        r: 130,
+        lap: -PETALS / 3,
+        from: 0.25 - u0 * 3,
+        ends: 1,
+        on: { r: 230, lap: PETALS, from: 0.25 + u0 },
+        waits: PETALS * (u1 - u0),
+      });
+    const [near, far] = [petals("front", 0, JOIN[0]), petals("back", JOIN[1], 0.5)];
+    return [
+      new Kept("plan", 7, 18, 140, -0.05),
+      new Opening("peeled", { x: 12, y: 8, w: 15, h: 12 }),
+      new Practise({
+        about: [
+          { x: 16.6 * CELL, y: 14.4 * CELL },
+          { x: 22 * CELL, y: 14.4 * CELL },
+        ],
+        r: 78,
+        size: 0.5,
+        from: 2,
+      }),
+      new Kept("gears", 37, 6.6, 170, 0.1),
+      new Kept("curve", 64, 20, 170, -0.2),
+      new Kept("net", 57, 33, 120, 0.2),
+      new Kept("square", 66, 47, 190, -0.1),
+      new Kept("gears", 53, 55, 170),
+      new Kept("plan", 7, 53, 130, 0.08),
+      new Arm({ ...mark("A"), r: 520, lap: -4 * BAR, ends: 8, w: 110 }),
+      new Arm({ ...mark("A"), r: 250, lap: 2 * BAR, ends: 4, w: 96 }),
+      new Wheel({ ...mark("C"), round: 100, lap: BAR, side: "front", drawn: true }),
+      // Two of them, one on the end of the other, and what they draw between them is a flower.
+      near,
+      far,
+      // And here she is doing it, as far ahead of you as she needs to be.
+      new Drafter(g, { arm: far, size: 0.62, with: near }),
+      new Wheel({ ...mark("G"), round: 50, lap: BAR, side: "front", drawn: true }),
+      new Wheel({ ...mark("G"), round: 50, lap: -BAR, from: 0.5, side: "back", drawn: true }),
+    ];
+  },
   map: [
     "###########################################################################",
     "###########################################################################",
-    "#                                                                         2",
-    "#                                                                         2",
-    "#                                                                         2",
-    "#                                                                         2",
-    "#                                                                         2",
-    "#                                                                         2",
-    "#                                                                         2",
-    "#                                                                 a       2",
+    "#                                                             F           2",
+    "#                                                             F           2",
+    "#                                                             F           2",
+    "#                                                             F           2",
+    "#                                                             F           2",
+    "#                                                             F           2",
+    "#                                                             F           2",
+    "#                                                             F   a       2",
     "#                                                =============#############",
     "#                                                             #############",
     "#                                                             #############",

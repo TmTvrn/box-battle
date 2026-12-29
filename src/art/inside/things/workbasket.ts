@@ -28,7 +28,7 @@ function along(ctx: Ctx, pts: readonly Spot[]): void {
 }
 
 /** Pulled tight. `ready` is how nearly it is there again, while what it holds is being wound up. */
-function thread(ctx: Ctx, th: Theme, pts: readonly Spot[], here: boolean, time: number): void {
+export function thread(ctx: Ctx, th: Theme, pts: readonly Spot[], here: boolean, time: number): void {
   if (!here) {
     ctx.save();
     ctx.strokeStyle = css(BONE, 0.6);
@@ -124,7 +124,7 @@ function tied(ctx: Ctx, th: Theme, p: Spot, here: boolean): void {
 }
 
 /** A small wooden wheel on a pin. */
-function pulley(ctx: Ctx, th: Theme, { x, y }: Spot, turn: number): void {
+export function pulley(ctx: Ctx, th: Theme, { x, y }: Spot, turn: number): void {
   const wood = mix(th.tint, th.wall, 0.34);
   disc(ctx, x + 4, y + 8, 18);
   ctx.fillStyle = "rgb(0 0 0 / 0.3)";
@@ -149,7 +149,7 @@ function pulley(ctx: Ctx, th: Theme, { x, y }: Spot, turn: number): void {
 }
 
 /** Flat, woven, and marked off in inches down both edges of it. */
-function tape(ctx: Ctx, th: Theme, pts: readonly Spot[], shift: number, here = true): void {
+export function tape(ctx: Ctx, th: Theme, pts: readonly Spot[], shift: number, here = true): void {
   ctx.save();
   ctx.lineJoin = "round";
   along(ctx, pts);
@@ -193,7 +193,7 @@ function lip(ctx: Ctx, th: Theme, x: number, y: number, w: number): void {
 }
 
 /** A reel, on its end: a wooden cheek above and below, and as much thread as it will take. */
-function reel(ctx: Ctx, th: Theme, x: number, y: number, w: number, h: number, wound: RGB, seed: number): void {
+export function reel(ctx: Ctx, th: Theme, x: number, y: number, w: number, h: number, wound: RGB, seed: number): void {
   const cheek = Math.min(26, h * 0.24);
   const wood = mix(th.tint, th.wall, 0.2);
   const [y0, y1] = [y + cheek, y + h - cheek];
@@ -365,6 +365,23 @@ function loose(ctx: Ctx, h: Hung, y: number, near: boolean): void {
   ctx.restore();
 }
 
+/** What will hold it when it gets there: a tape to each end of it, hanging in a loop, and less of a loop the farther it falls. */
+function slings(ctx: Ctx, th: Theme, h: Hung, y: number, here: boolean): void {
+  const { x, w, slung } = h.plan;
+  if (slung === undefined) return;
+  const spare = Math.max(0, h.rest - y);
+  for (const d of [-1, 1]) {
+    const from = { x: x + w / 2 + d * (w / 2 + 26), y: slung };
+    const to = { x: x + w / 2 + d * (w / 2 - 14), y: y + 6 };
+    const deep = spare * 0.62;
+    const pts = Array.from({ length: 15 }, (_, i): Spot => {
+      const u = i / 14;
+      return { x: lerp(from.x, to.x, u) + d * Math.sin(u * Math.PI) * deep * 0.1, y: lerp(from.y, to.y, u) + 4 * u * (1 - u) * deep };
+    });
+    tape(ctx, th, pts, 0, here);
+  }
+}
+
 draws<Hung>("hung", (h, { ctx, th, time, alpha, side }) => {
   const { plan } = h;
   const y = lerp(h.py, h.y, alpha);
@@ -376,6 +393,7 @@ draws<Hung>("hung", (h, { ctx, th, time, alpha, side }) => {
   const near = on(h.threadSide, side);
   const pulleys = h.hold.by.slice(0, -1);
   loose(ctx, h, y, on(plan.then?.thread ?? "both", side));
+  slings(ctx, th, h, y + h.leaf.dip, on(h.side, side));
   if (h.whole) thread(ctx, th, line, near, time);
   else slack(ctx, [{ x: h.x, y: h.cutFrom.y }, ...h.cutFrom.by], h.cutX, h.cutY, h.since, near);
   pulleys.forEach((p, i) => pulley(ctx, th, p, (i % 2 ? 1 : -1) * (h.y - plan.y) * 0.05));

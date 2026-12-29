@@ -8,6 +8,8 @@ import "./lid";
 import "./workbasket";
 import "./spill";
 import "./board";
+import "./openings";
+import "./company";
 import "./post";
 
 export { drawThing } from "./draws";

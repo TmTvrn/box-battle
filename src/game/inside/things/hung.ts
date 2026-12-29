@@ -45,6 +45,8 @@ export interface HungPlan extends Hold {
   down?: boolean;
   /** Where the top of it ends up, if that isn't on the first thing under it. */
   rest?: number;
+  /** There is nothing under it. It is on two tapes as well, tied on up here, that only go tight when it gets to where it rests. */
+  slung?: number;
 }
 
 /**
@@ -75,7 +77,7 @@ export class Hung implements Thing {
   private kept = false;
   /** Seconds that somebody has been standing on it, down there. */
   private borne = 0;
-  private readonly rest: number;
+  readonly rest: number;
 
   constructor(
     private readonly g: Game,
@@ -190,6 +192,8 @@ export class Hung implements Thing {
     this.y = this.rest;
     this.to(2);
     const [x, foot] = [this.x - g.cam.x, this.y + this.h];
+    // On a tape it gives, and comes back.
+    if (plan.slung !== undefined) this.leaf.dipV = 260 * hard;
     if (plan.as === "strip") {
       this.leaf.dipV = 200 * hard;
       audio.inside.land(x, 0.3 * hard);
@@ -199,10 +203,11 @@ export class Hung implements Thing {
     g.fx.shake(9 * hard, 0, 1);
     // Sawdust, out of a seam.
     if (plan.as === "cushion") g.fx.burst(this.x + plan.w * 0.42, foot - this.h * 0.4, 9, g.backdrop.theme.tint, 260, -0.5, 0.7, 620);
-    for (const d of [-1, 1]) {
-      g.dust(this.x + (d * plan.w) / 2, foot, 5);
-      g.wind.push(this.x + d * (plan.w / 2 + 30), foot - 30, d * 420 * hard, -120, 170);
-    }
+    if (plan.slung === undefined)
+      for (const d of [-1, 1]) {
+        g.dust(this.x + (d * plan.w) / 2, foot, 5);
+        g.wind.push(this.x + d * (plan.w / 2 + 30), foot - 30, d * 420 * hard, -120, 170);
+      }
   }
 
   /** Cut it, here. */
@@ -253,6 +258,11 @@ export class Hung implements Thing {
 
   bounds(): Box {
     const { x, y, w } = this.plan;
-    return both(around(this.line, 40), { x0: x - 30, x1: x + w + 30, y0: y - 40, y1: Math.max(this.rest, y) + this.h + 60 });
+    return both(around([...this.line, { x, y: this.plan.slung ?? y }], 40), {
+      x0: x - 30,
+      x1: x + w + 30,
+      y0: y - 40,
+      y1: Math.max(this.rest, y) + this.h + 60,
+    });
   }
 }

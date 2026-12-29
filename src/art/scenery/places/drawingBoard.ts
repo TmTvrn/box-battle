@@ -1,13 +1,13 @@
 /** The third face: the drawing board. Somebody has been working out how to make a box, very exactly, and very big. */
 
 import { box, cut, gouge } from "@/art/paper/edges";
-import type { Pt } from "@/art/paper/pen";
+import type { Ctx, Pt } from "@/art/paper/pen";
 import { plain, pool, printed } from "@/art/scenery/cutouts/backing";
 import { boxNet } from "@/art/scenery/cutouts/signs";
 import { dimension, pencil, pencilStick, protractor, ruled, setSquare } from "@/art/scenery/cutouts/drafting";
 import { card, inside } from "@/art/scenery/cutouts/card";
 import { darkCorner } from "@/art/scenery/cutouts/weather";
-import { blank, type Place } from "@/art/scenery/place";
+import { blank, type Place, type Tones } from "@/art/scenery/place";
 import { TAU } from "@/engine/math";
 import { BONE, css, mix } from "@/game/palette";
 import { SIZE } from "@/game/tuning";
@@ -25,11 +25,90 @@ const TILT = -0.66;
 const corner = (i: number, k = 1) =>
   [X + Math.cos((i / 6) * TAU + Math.PI / 6) * R * k, Y + Math.sin((i / 6) * TAU + Math.PI / 6) * R * k] as const;
 
-export const drawingBoard: Place = {
+/** The paper: squares, and every fifth of them drawn darker. */
+export function squared(q: Ctx, c: Tones): void {
+  const pale = mix(c.lit, c.tint, 0.6);
+  for (const [gap, a, w] of [
+    [SQUARE, 0.12, 1],
+    [SQUARE * 5, 0.26, 1.7],
+  ] as const) {
+    q.fillStyle = css(pale, a);
+    for (let i = 0; i < SIZE; i += gap) {
+      q.fillRect(i, 0, w, SIZE);
+      q.fillRect(0, i, SIZE, w);
+    }
+  }
+}
+
+/** What is the same all over it: how it goes by, the paper, and the edge of the board. */
+export const drafted = (own: Pick<Place, "sky" | "light"> & Partial<Place>): Place => ({
   dial: null,
   facing: "graph",
   wrap: "xy",
   ways: { mid: "y", near: "y", front: null, close: null },
+  deep: blank,
+  far: (q, c) => squared(q, c),
+  mid: blank,
+  near(q, c) {
+    // The edge of the board, with a rule let into it.
+    for (const way of [1, -1]) {
+      const x = way > 0 ? -1 : SIZE + 1;
+      const strip = () => q.rect(Math.min(x, x + way * 60), -1, 60, SIZE + 2);
+      card(q, strip, c.body, 0);
+      inside(q, strip, () => {
+        q.fillStyle = css(mix(c.body, c.lit, 1.6), 0.9);
+        q.fillRect(x + way * 58 - 1.5, 0, 3, SIZE);
+        for (let i = 0; i < 100; i++) {
+          const t = i % 10 ? (i % 5 ? 7 : 12) : 20;
+          q.fillRect(way > 0 ? x + 58 - t : x - 58, i * 10, t, 1.6);
+        }
+      });
+    }
+  },
+  front: blank,
+  close(q, c) {
+    darkCorner(q, c, 1000, 0, -210, 240);
+  },
+  ...own,
+});
+
+/** The lamp. It is at the back, behind everything that anybody might stand on, and it leans in over the board. */
+function lamp(q: Ctx, c: Tones): void {
+  const hot = mix(c.th.haze, BONE, 0.85);
+  q.save();
+  q.translate(...LAMP);
+  q.rotate(TILT);
+  const metal = mix(c.body, c.th.haze, 0.1);
+  const own = { ...c, body: metal, lit: mix(metal, c.th.haze, 0.6), dim: c.body };
+  // The arm, in two pieces, with a spring beside it.
+  card(q, () => cut(q, box(-420, -104, 400, 20), 1, 4), metal, 8);
+  card(q, () => cut(q, box(-420, -72, 400, 9), 1, 9), mix(metal, c.body, 0.5), 5);
+  // What is hot in it, and the shade over that.
+  card(q, () => q.ellipse(0, 28, 96, 17, 0, 0, TAU), hot, 0, 0.1);
+  const shade = () => {
+    q.moveTo(-30, -124);
+    q.lineTo(30, -124);
+    q.quadraticCurveTo(42, -44, 106, 30);
+    q.quadraticCurveTo(0, 8, -106, 30);
+    q.quadraticCurveTo(-42, -44, -30, -124);
+  };
+  card(q, shade, metal, 14);
+  inside(q, shade, () => {
+    q.fillStyle = css(own.lit, 0.5);
+    q.beginPath();
+    gouge(q, 26, -118, 1.12, 160, 7, -16);
+    q.fill();
+    q.fillStyle = css(hot, 0.5);
+    q.beginPath();
+    gouge(q, -104, 26, -0.1, 208, 3, -6);
+    q.fill();
+  });
+  card(q, () => q.arc(0, -124, 21, 0, TAU), mix(metal, c.th.haze, 0.2), 6);
+  q.restore();
+}
+
+/** Where she lives: what she has been at all this time, under the only light there is. */
+export const drawingBoard = drafted({
   light: {
     at: LAMP,
     shafts: [[0.91, 0.34]],
@@ -58,21 +137,11 @@ export const drawingBoard: Place = {
       q.lineTo(x, y);
     q.fill();
     q.restore();
+    lamp(q, c);
     printed(q, 0.26, 0.07);
   },
-  deep: blank,
   far(q, c, r) {
-    const pale = mix(c.lit, c.tint, 0.6);
-    for (const [gap, a, w] of [
-      [SQUARE, 0.12, 1],
-      [SQUARE * 5, 0.26, 1.7],
-    ] as const) {
-      q.fillStyle = css(pale, a);
-      for (let i = 0; i < SIZE; i += gap) {
-        q.fillRect(i, 0, w, SIZE);
-        q.fillRect(0, i, SIZE, w);
-      }
-    }
+    squared(q, c);
     // What it was set out with, and then the thing itself. All of it was rubbed out, and can only just be seen: a line that is
     // bright in here is where something is going to go.
     pencil(q, c, 0.12, 1.5, () => {
@@ -117,57 +186,4 @@ export const drawingBoard: Place = {
     protractor(q, r, { ...c, body: mix(c.body, c.lit, 0.12) }, 4, 690, 182, TAU / 4);
     pencilStick(q, r, c, 912, 700, 54, 560, 0.09, mix(c.th.haze, BONE, 0.3));
   },
-  near(q, c) {
-    // The edge of the board, with a rule let into it.
-    for (const way of [1, -1]) {
-      const x = way > 0 ? -1 : SIZE + 1;
-      const strip = () => q.rect(Math.min(x, x + way * 60), -1, 60, SIZE + 2);
-      card(q, strip, c.body, 0);
-      inside(q, strip, () => {
-        q.fillStyle = css(mix(c.body, c.lit, 1.6), 0.9);
-        q.fillRect(x + way * 58 - 1.5, 0, 3, SIZE);
-        for (let i = 0; i < 100; i++) {
-          const t = i % 10 ? (i % 5 ? 7 : 12) : 20;
-          q.fillRect(way > 0 ? x + 58 - t : x - 58, i * 10, t, 1.6);
-        }
-      });
-    }
-  },
-  front(q, c) {
-    // The lamp, leaning in over your shoulder.
-    const hot = mix(c.th.haze, BONE, 0.85);
-    q.save();
-    q.translate(...LAMP);
-    q.rotate(TILT);
-    const metal = mix(c.body, c.th.haze, 0.1);
-    const own = { ...c, body: metal, lit: mix(metal, c.th.haze, 0.6), dim: c.body };
-    // The arm, in two pieces, with a spring beside it.
-    card(q, () => cut(q, box(-420, -104, 400, 20), 1, 4), metal, 8);
-    card(q, () => cut(q, box(-420, -72, 400, 9), 1, 9), mix(metal, c.body, 0.5), 5);
-    // What is hot in it, and the shade over that.
-    card(q, () => q.ellipse(0, 28, 96, 17, 0, 0, TAU), hot, 0, 0.1);
-    const shade = () => {
-      q.moveTo(-30, -124);
-      q.lineTo(30, -124);
-      q.quadraticCurveTo(42, -44, 106, 30);
-      q.quadraticCurveTo(0, 8, -106, 30);
-      q.quadraticCurveTo(-42, -44, -30, -124);
-    };
-    card(q, shade, metal, 14);
-    inside(q, shade, () => {
-      q.fillStyle = css(own.lit, 0.5);
-      q.beginPath();
-      gouge(q, 26, -118, 1.12, 160, 7, -16);
-      q.fill();
-      q.fillStyle = css(hot, 0.5);
-      q.beginPath();
-      gouge(q, -104, 26, -0.1, 208, 3, -6);
-      q.fill();
-    });
-    card(q, () => q.arc(0, -124, 21, 0, TAU), mix(metal, c.th.haze, 0.2), 6);
-    q.restore();
-  },
-  close(q, c) {
-    darkCorner(q, c, 1000, 0, -210, 240);
-  },
-};
+});

@@ -57,6 +57,8 @@ export class Arm implements Thing {
   /** For one that waits: how many seconds of its way it has gone, and how fast it is going, as a part of what it can. */
   gone = 0;
   going = 0;
+  /** How much of its way has been drawn properly. The rest of it can only just be seen. */
+  inked = 1;
   /** Seconds since anybody was on it. */
   empty = COASTS;
 
