@@ -365,6 +365,23 @@ function loose(ctx: Ctx, h: Hung, y: number, near: boolean): void {
   ctx.restore();
 }
 
+/** What will hold it when it gets there: a tape to each end of it, hanging in a loop, and less of a loop the farther it falls. */
+function slings(ctx: Ctx, th: Theme, h: Hung, y: number, here: boolean): void {
+  const { x, w, slung } = h.plan;
+  if (slung === undefined) return;
+  const spare = Math.max(0, h.rest - y);
+  for (const d of [-1, 1]) {
+    const from = { x: x + w / 2 + d * (w / 2 + 26), y: slung };
+    const to = { x: x + w / 2 + d * (w / 2 - 14), y: y + 6 };
+    const deep = spare * 0.62;
+    const pts = Array.from({ length: 15 }, (_, i): Spot => {
+      const u = i / 14;
+      return { x: lerp(from.x, to.x, u) + d * Math.sin(u * Math.PI) * deep * 0.1, y: lerp(from.y, to.y, u) + 4 * u * (1 - u) * deep };
+    });
+    tape(ctx, th, pts, 0, here);
+  }
+}
+
 draws<Hung>("hung", (h, { ctx, th, time, alpha, side }) => {
   const { plan } = h;
   const y = lerp(h.py, h.y, alpha);
@@ -376,6 +393,7 @@ draws<Hung>("hung", (h, { ctx, th, time, alpha, side }) => {
   const near = on(h.threadSide, side);
   const pulleys = h.hold.by.slice(0, -1);
   loose(ctx, h, y, on(plan.then?.thread ?? "both", side));
+  slings(ctx, th, h, y + h.leaf.dip, on(h.side, side));
   if (h.whole) thread(ctx, th, line, near, time);
   else slack(ctx, [{ x: h.x, y: h.cutFrom.y }, ...h.cutFrom.by], h.cutX, h.cutY, h.since, near);
   pulleys.forEach((p, i) => pulley(ctx, th, p, (i % 2 ? 1 : -1) * (h.y - plan.y) * 0.05));

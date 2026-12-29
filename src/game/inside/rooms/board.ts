@@ -65,7 +65,9 @@ const first: RoomPlan = {
 /** A rung of the ladder: half a turn to a bar, and on the first beat of it all of them are still, end to end. */
 const rung = { r: 180, lap: 2 * BAR, steps: 2, still: 0.3, from: 0.25 } as const;
 
-/** A ladder of them, that hand you over at the moment that they meet; and then a paddle wheel, with a way past only through the page. */
+/**
+ * A ladder of them, that hand you over at the moment that they meet: there is a sheet across the front of it, half of the way up, and
+ * the one in the middle goes round behind that. It is what catches you, if you come off the last of them. And then a paddle wheel, with a way past only through the page. */
 const second: RoomPlan = {
   ...common,
   id: "board-2",
@@ -96,31 +98,31 @@ const second: RoomPlan = {
     "#                       ########                       ########",
     "#                       ########                       ########",
     "#                           ####                              #",
-    "#                           ####                              #",
-    "#                D          ####                              #",
-    "#                           ####                              #",
-    "#                           ####                              #",
-    "#                           ####                              #",
-    "#      c                    ####                              #",
-    "#                           ####                              #",
-    "#                           ####                              #",
-    "#                           ####                              #",
-    "#                           ####                              #",
-    "#                    C      ####                              #",
+    "#                           ####x                             #",
+    "#                D          ####x                             #",
+    "#                           ####x                             #",
+    "#    c                      ####x                             #",
+    "#                           ####x                             #",
+    "#                           ####x                             #",
+    "#                           ####x                             #",
+    "#                           ####x                             #",
+    "#xxxxxxxxxxx                ####x                             #",
+    "#FFFFFFFFFFFFFFFFFFFFFFFFFFF####x                             #",
+    "#                    C      ####x                             #",
     "####                        ####                              #",
-    "####                                                          #",
-    "####                                                          #",
-    "####                                                          #",
-    "####                                                          #",
-    "1                                                             #",
-    "1                                                             #",
-    "1                                                             #",
-    "1                A                                            #",
-    "1                                                             #",
-    "1                                                             #",
-    "1                                                             #",
-    "1                                                             #",
-    "1   S                                                         #",
+    "####                        ####                              #",
+    "####                        ####                              #",
+    "####                        ####                              #",
+    "####                        ####                              #",
+    "1                           ####                              #",
+    "1                           ####                              #",
+    "1                           ####                              #",
+    "1                A          ####                              #",
+    "1                           ####                              #",
+    "1                           ####                              #",
+    "1                           ####                              #",
+    "1                           ####                              #",
+    "1   S                       ####                              #",
     "###############################                               #",
     "###############################                               #",
     "###############################                               #",
@@ -241,31 +243,51 @@ const third: RoomPlan = {
 /** How long the arm that carries the flower would take to go right round. It is only ever let go half of the way. */
 const PETALS = 3.5 * BAR;
 
-/** The whole works: down one side of it and up the other, and then the one thing in here that was only drawn to be looked at. */
+/** How far through the flower the front half of it goes, and how far through it the half behind begins: next to it, end to end. */
+const JOIN = [0.25, 0.325] as const;
+
+/**
+ * The whole works: down one side of it and up the other, and then the one thing in here that was only drawn to be looked at. She got
+ * half of it done on this side of the page, and did the rest on the other.
+ */
 const fourth: RoomPlan = {
   ...common,
   id: "board-4",
   exits: { "1": "board-3", "2": "compass" },
-  things: ({ mark }) => [
-    new Arm({ ...mark("A"), r: 520, lap: -4 * BAR, ends: 8, w: 110 }),
-    new Arm({ ...mark("A"), r: 250, lap: 2 * BAR, ends: 4, w: 96 }),
-    new Wheel({ ...mark("C"), round: 100, lap: BAR, side: "front", drawn: true }),
-    // Two of them, one on the end of the other, and what they draw between them is a flower.
-    new Arm({ ...mark("D"), r: 130, lap: -PETALS / 3, from: 0.25, ends: 1, on: { r: 230, lap: PETALS, from: 0.25 }, waits: PETALS / 2 }),
-    new Wheel({ ...mark("G"), round: 50, lap: BAR, side: "front", drawn: true }),
-    new Wheel({ ...mark("G"), round: 50, lap: -BAR, from: 0.5, side: "back", drawn: true }),
-  ],
+  things: ({ mark }) => {
+    const petals = (side: "front" | "back", u0: number, u1: number) =>
+      new Arm({
+        ...mark("D"),
+        side,
+        r: 130,
+        lap: -PETALS / 3,
+        from: 0.25 - u0 * 3,
+        ends: 1,
+        on: { r: 230, lap: PETALS, from: 0.25 + u0 },
+        waits: PETALS * (u1 - u0),
+      });
+    return [
+      new Arm({ ...mark("A"), r: 520, lap: -4 * BAR, ends: 8, w: 110 }),
+      new Arm({ ...mark("A"), r: 250, lap: 2 * BAR, ends: 4, w: 96 }),
+      new Wheel({ ...mark("C"), round: 100, lap: BAR, side: "front", drawn: true }),
+      // Two of them, one on the end of the other, and what they draw between them is a flower.
+      petals("front", 0, JOIN[0]),
+      petals("back", JOIN[1], 0.5),
+      new Wheel({ ...mark("G"), round: 50, lap: BAR, side: "front", drawn: true }),
+      new Wheel({ ...mark("G"), round: 50, lap: -BAR, from: 0.5, side: "back", drawn: true }),
+    ];
+  },
   map: [
     "###########################################################################",
     "###########################################################################",
-    "#                                                                         2",
-    "#                                                                         2",
-    "#                                                                         2",
-    "#                                                                         2",
-    "#                                                                         2",
-    "#                                                                         2",
-    "#                                                                         2",
-    "#                                                                 a       2",
+    "#                                                             F           2",
+    "#                                                             F           2",
+    "#                                                             F           2",
+    "#                                                             F           2",
+    "#                                                             F           2",
+    "#                                                             F           2",
+    "#                                                             F           2",
+    "#                                                             F   a       2",
     "#                                                =============#############",
     "#                                                             #############",
     "#                                                             #############",
