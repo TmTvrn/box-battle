@@ -16,6 +16,29 @@ window.makeHand = (skill = 1) => {
   let [swing, jump, dash, aim, seat, tried] = [0, 0, 0, 0, 0, 0];
   /** Which way he is getting out of it, and for how much longer he won't change his mind; and what was the last thing shown. */
   let [flee, sure, shown, since] = [0, 0, [], 99];
+  /** What it saw of the red a tick ago; and ticks left of getting over something, the second half of which is the second jump. */
+  let before = [];
+  let vault = 0;
+
+  /**
+   * Something is coming along the floor. In how many seconds is it here, as far as it can tell, and how far up does it go? The hand is
+   * looking at how things were, so it allows for that; one that hasn't the hang of it doesn't quite.
+   */
+  const coming = (all, p) => {
+    let soon = null;
+    if (before.length === all.length)
+      all.forEach((q, i) => {
+        const v = (q.x - before[i].x) * 60;
+        const [lo, hi] = [Math.min(q.x, q.x2 ?? q.x) - q.r, Math.max(q.x, q.x2 ?? q.x) + q.r];
+        const low = Math.max(q.y, q.y2 ?? q.y) + q.r;
+        const gap = v > 0 ? p.x - 20 - hi : lo - p.x - 20;
+        if (Math.abs(v) < 150 || gap < -20 || low < p.y - 30) return;
+        const s = gap / Math.abs(v) - (LATE / 60) * Math.min(1, 0.4 + skill * 0.6);
+        if (!soon || s < soon.s) soon = { s, top: Math.min(q.y, q.y2 ?? q.y) - q.r };
+      });
+    before = all.map((q) => ({ ...q }));
+    return soon;
+  };
 
   /** How far inside one of these somebody here would be; less than nothing is that far outside. */
   const into = (s, x, y) => {
@@ -62,6 +85,17 @@ window.makeHand = (skill = 1) => {
   };
   const on = (w, s) => w === "both" || w === s;
 
+  /**
+   * Somebody who is on their guard until they have missed: what there is of them to go for is only what they have left open, on
+   * whichever side of the page that is. Anybody who hasn't got the hang of it goes for them anyway, now and then.
+   */
+  const open = (then) => {
+    if (!then.bare || (skill < 0.5 && g.time % 9 < 2)) return then;
+    const at = (side) => then.bare.filter((q) => on(q.side, side)).map((q) => ({ x: q.x, y: q.y, r: 40 }));
+    const body = [at("front"), at("back")];
+    return { ...then, body, side: body[0].length ? (body[1].length ? "both" : "front") : "back", none: !then.bare.length };
+  };
+
   return () => {
     const { player: p, inside } = g;
     const b = inside.boss;
@@ -76,11 +110,14 @@ window.makeHand = (skill = 1) => {
       edges: ["front", "back"].map((s) => (b.reeling ? [] : b.edges(s).map((q) => ({ ...q })))),
       reeling: b.reeling,
       steel: b.steel ?? 0,
-      things: page.things.filter((t) => t.touch && t.y !== undefined).map((t) => ({ t, x: t.x, y: t.y, r: t.r ?? 30, side: t.side })),
+      bare: b.bare?.map((q) => ({ ...q })),
+      things: page.things
+        .filter((t) => t.touch && t.y !== undefined && (t.kind !== "hung" || t.stage === 1))
+        .map((t) => ({ t, x: t.x, y: t.y, r: t.r ?? 30, side: t.side })),
       ink: page.things.flatMap(ink),
     });
     if (seen.length > LATE + 1) seen.shift();
-    const now = seen[0];
+    const now = open(seen[0]);
     const held = [];
     const mine = page.side === "back" ? 1 : 0;
     // While there is red about, wherever was shown is still where it is going to be.
@@ -107,6 +144,13 @@ window.makeHand = (skill = 1) => {
     jump--;
     dash--;
     sure--;
+    const next = coming(now.edges[mine], p);
+    if (next && next.s < 0.36 && p.ground && vault <= 0) vault = next.top < 745 ? 30 : 15;
+    if (vault > 0) {
+      // Up; let go; and up again.
+      const press = vault-- !== 15;
+      return press ? ["jump"] : [];
+    }
     const here = danger(p.x + p.vx * 0.08, p.y, page.side);
     const there = danger(p.x, p.y, mine ? "front" : "back");
     const [body] = now.body[mine];
@@ -152,8 +196,8 @@ window.makeHand = (skill = 1) => {
     const reach = target;
     const long = worn === "workbasket" ? 34 : 0;
     if (here > 0) {
-      const left = danger(p.x - 150, p.y, page.side);
-      const right = danger(p.x + 150, p.y, page.side);
+      const left = danger(p.x - 150, p.y, page.side) + danger(p.x - 90, p.y, page.side) / 2;
+      const right = danger(p.x + 150, p.y, page.side) + danger(p.x + 90, p.y, page.side) / 2;
       if (p.dash.ready && dash <= 0 && there < here * 0.4 && here > 30) {
         held.push("dash");
         dash = 20;
@@ -165,7 +209,7 @@ window.makeHand = (skill = 1) => {
         sure = 12;
       }
       held.push(flee < 0 ? "left" : "right");
-      if (left > 0 && right > 0 && jump <= 0) jump = 16;
+      if (left > 0 && right > 0 && jump <= 0 && (!due || skill < 0.5)) jump = 16;
     } else if (reach) {
       if (swing === -1 || Math.random() < 0.02) aim = (Math.random() + Math.random() - 1) * OFF;
       // Somebody who is steel in front has to be got round behind, and then it is the near end of the soft of them that is wanted.
@@ -196,6 +240,7 @@ window.makeHand = (skill = 1) => {
         swing = Math.round(16 + 10 / skill);
       }
     } else if (
+      !now.none &&
       now.side !== page.side &&
       now.side !== "both" &&
       p.dash.ready &&
@@ -210,6 +255,10 @@ window.makeHand = (skill = 1) => {
         held.push(to > 0 ? "right" : "left", "dash");
         dash = 30;
       }
+    } else if (now.none) {
+      // Nothing to go for, and all the time there is to get back to the middle.
+      const off = 500 - p.x;
+      if (Math.abs(off) > 120 && danger(p.x + Math.sign(off) * 90, p.y, page.side) <= 0) held.push(off > 0 ? "right" : "left");
     } else if (now.side !== page.side && body === undefined) {
       // They are on the other side, with their back to somewhere, and there is all of this side to get there by.
       const [it] = now.body[1 - mine];
@@ -263,4 +312,26 @@ window.makePercher = (how) => {
 window.makeStayer = (skill) => {
   const hand = window.makeHand(skill);
   return () => hand().filter((k) => k !== "dash");
+};
+
+/** Somebody who only walks up to them and swings; and somebody who does that and presses everything else as well. */
+window.makeWalker = (how) => {
+  const { game: g } = window.__BOX__;
+  let n = 0;
+  return () => {
+    n++;
+    const { player: p, inside } = g;
+    const { boss: b, page } = inside;
+    if (!b) return [];
+    const [it] = b.body(page.side);
+    const x = it?.x ?? b.x;
+    const held = Math.abs(x - p.x) > 46 ? [x > p.x ? "right" : "left"] : [];
+    if (n % 16 < 3) held.push(x > p.x ? "right" : "left", "slash");
+    if (how === "mash") {
+      if (n % 34 < 12) held.push("jump");
+      if (n % 53 === 0) held.push("dash");
+      if (!p.ground && it && it.y > p.y + 50) held.push("down");
+    }
+    return held;
+  };
 };

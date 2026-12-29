@@ -16,11 +16,13 @@ export class Slit implements Thing {
   constructor(
     readonly y: number,
     readonly x0: number,
-    public x1: number
+    public x1: number,
+    /** It is what one of them was lost by, and it stays, with the light coming through it. */
+    readonly kept = false
   ) {}
 
   update(dt: number): void {
-    if (this.done) this.since += dt;
+    if (this.done && !this.kept) this.since += dt;
   }
 
   bounds(): Box {

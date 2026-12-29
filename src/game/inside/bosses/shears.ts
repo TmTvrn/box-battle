@@ -1,6 +1,7 @@
 import { audio } from "@/audio/audio";
 import { wait, type Script } from "@/engine/script";
 import type { Box } from "@/engine/shapes";
+import type { Dir } from "@/game/player/blade";
 import { L, R } from "@/game/tuning";
 import { LEDGE_H, slab } from "@/game/world/ground";
 import type { Leaf } from "../room";
@@ -12,44 +13,41 @@ import { over, smooth, together } from "./moves";
 import type { Part } from "./parts";
 import type { Figure, ShearsPose } from "./poses";
 import { Blade, DOWN, FLOOR_Y, POINT, RING, STANDS, turnBy } from "./shears/blade";
+import {
+  ALOFT,
+  ENDS,
+  ENOUGH,
+  GAP,
+  JAWS,
+  KNEE,
+  NEAR,
+  PATIENCE,
+  POLITE,
+  ROUND,
+  RUN,
+  SPOILS,
+  STILL,
+  STRIDE,
+  STRIP,
+  STRIPS,
+  WIDE,
+} from "./shears/measure";
 import { Slit } from "./shears/slit";
-
-/** One of them going right round: where the ring of him is while he does, how far out he cuts, and how far past level he goes. */
-const ROUND = { y: 662, r: 234, past: 0.3 } as const;
-/** Half as wide as what they leave uncut between them when they close; how large they are for it; and how high it is cut. */
-const GAP = 88;
-const JAWS = { size: 1.6, top: 644, stop: 40 } as const;
-/** How large he is, on his way through the page. */
-const NEAR = 1.16;
-/** How high a foot of them is sharp. */
-const KNEE = 712;
-/** How wide a strip they cut when they run: along the floor, and higher up. */
-const RUN = { w: 124, low: 818, high: 596 } as const;
-/** How far apart their points are when they walk on them: as a rule, at least, and at most. */
-const STRIDE = { usual: 170, short: 96, long: 232 } as const;
-/** How many times running they will be bounced on. */
-const PATIENCE = 3;
-/** How far they open to snip, each way. */
-const WIDE = 0.8;
-/** The two strips to stand on: the middle of each, how high, how wide; and the wall that the thread comes down. */
-const STRIPS = [
-  { x: 270, wall: L + 22 },
-  { x: 730, wall: R - 22 },
-] as const;
-const STRIP = { y: 664, w: 150, top: 96 } as const;
 
 const within = (x: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, x));
 
 /**
  * THE SHEARS. There were two halves of them, and then the rivet went. They are very polite about it: one on the front of the page and
- * one on the back, and each waits for the other to have finished. Whichever is on your side is the one you can hit. When one of
- * them has had enough, the other picks him up, and then there is only one of them, and it is a pair.
+ * one on the back, and each waits for the other to have finished. On his guard, either of them turns aside anything you do. But they
+ * put a great deal into whatever they do, and it takes them with it: so the one on your side ends up at the far end of the room, and
+ * the one who isn't ends up at yours. When one of them has had enough, the other picks him up, and then there is only one of them,
+ * and it is a pair.
  */
 export class Shears extends Boss<Figure & ShearsPose> {
   readonly id = "shears";
   readonly name = "THE SHEARS";
   readonly bars = 4;
-  readonly each = 22;
+  readonly each = 10;
   private one = new Blade(0, 330, STANDS);
   private two = new Blade(1, 670, STANDS);
   readonly pose: Figure & ShearsPose = { ...FIGURE, side: "both", blades: [this.one.pose, this.two.pose], joined: null };
@@ -70,10 +68,25 @@ export class Shears extends Boss<Figure & ShearsPose> {
   /** What is still to come before any of it comes again, and the last section that they had something new for. */
   private bag: (() => Script)[] = [];
   private met = 0;
-  /** It missed, and he can't believe it. This is the time to hit him. */
-  private aghast = false;
+  /** Whoever has missed, and hasn't got himself together yet. This is the time to hit him. */
+  private spent: Blade[] = [];
+  /** How much of them has gone since they last missed. */
+  private took = 0;
+  /** How many sections they had lost when somebody last got past their guard. They can be taken by surprise once in each. */
+  private startled = -1;
+  /** The other end of them as well: there is all of them in it, from the wall they have come out of. */
+  private through = false;
   /** Bounces on their heads, since you were last on the ground. */
   private heads = 0;
+  /** Seconds that you have been off the floor, about there; and whether they have yet to lose patience with you. */
+  private aloft = 0;
+  private perch = 500;
+  private kind = true;
+  /** Times that their guard has been hit, without anybody getting anywhere by it; and seconds since. */
+  private knocks = 0;
+  private since = 9;
+  /** How many edges you had when they began on whatever this is. */
+  private had = 0;
 
   private get pair(): boolean {
     return this.pose.joined !== null;
@@ -84,6 +97,19 @@ export class Shears extends Boss<Figure & ShearsPose> {
   }
   private not(b: Blade): Blade {
     return b === this.one ? this.two : this.one;
+  }
+  /** Which way the far end of the room is, from you: -1 for the left. */
+  private get far(): number {
+    return this.g.player.x > 500 ? -1 : 1;
+  }
+  /** What they set out on has reached you. Nobody has to pay for the same thing twice. */
+  private get got(): boolean {
+    return this.g.player.edgeCount < this.had;
+  }
+  /** Where they can be got at, and on which side of the page. For the bots. */
+  get bare(): { x: number; y: number; side: Side | "both" }[] {
+    if (this.reeling) return this.pair || !this.mine.out ? [{ x: this.mine.x, y: this.mine.y, side: "both" }] : [];
+    return this.spent.map(({ x, y, a, side }) => ({ x: x - Math.cos(a) * 40, y: y - Math.sin(a) * 40, side: side as Side }));
   }
 
   // --- what there is of them ------------------------------------------------------------------------------------------
@@ -121,43 +147,64 @@ export class Shears extends Boss<Figure & ShearsPose> {
     if (this.foot !== null) return [{ x: this.foot, y: KNEE + 30, x2: this.foot, y2: FLOOR_Y - 6, r: 20 }];
     if (!this.lead.sharp) return [];
     const half = this.pose.joined! / 2;
+    if (this.through) {
+      const [bx, by] = this.lead.at(-120);
+      return [...this.legs(-half, half), { x: bx, y: by, x2: this.lead.x, y2: this.lead.y, r: 36 }];
+    }
     if (!this.closing) return this.legs(-half, half);
-    const cut = [0.85, 0.5, 0.16].map((u) => u * WIDE);
+    const cut = [0.8, 0.46, 0.14].map((u) => u * WIDE);
     const [one, two] = this.pose.parted ? [on(this.lead.side, side), on(this.not(this.lead).side, side)] : [true, true];
-    return this.legs(...(one ? cut.map((d) => -d) : []), ...(two ? cut : [])).map((p) => ({ ...p, r: 22 }));
+    return this.legs(...(one ? cut.map((d) => -d) : []), ...(two ? cut : [])).map((p) => ({ ...p, r: 18 }));
   }
 
-  strike(b: Box, side: Side): Met | null {
+  /** They are both very good at this, and nothing gets past either of them that he has seen coming. */
+  strike(b: Box, side: Side, dir?: Dir): Met | null {
     const it = super.strike(b, side);
-    if (!it || this.pair) return it;
+    if (!it) return it;
     const far = (q: Blade) => (on(q.side, side) ? Math.hypot(q.x - it.x, q.y - it.y) : 1e9);
-    this.struck = far(this.one) < far(this.two) ? this.one : this.two;
+    if (!this.pair) this.struck = far(this.one) < far(this.two) ? this.one : this.two;
+    const q = this.pair ? this.lead : this.struck;
+    const steel: Met = { ...it, sound: "steel", dull: true };
+    if (this.reeling) return this.took < SPOILS ? it : steel;
+    if (dir === "down" && !q.sharp && ++this.heads > PATIENCE) return steel;
+    if (this.spent.includes(q)) return this.took < ENOUGH ? it : steel;
+    this.knocks = this.since < 3 ? this.knocks + 1 : 1;
+    this.since = 0;
+    q.quiver = Math.max(q.quiver, 0.3);
+    if (this.startled >= this.stage) return steel;
+    this.startled = this.stage;
     return it;
   }
 
-  /** More, just after it has missed; and less for only bouncing about on their heads. */
   wound(n: number, ox: number, oy: number): boolean {
-    const { fx, backdrop } = this.g;
-    if (this.aghast) {
-      fx.ring(this.x, this.y, 20, 190, backdrop.theme.text, 9, 0.28);
-      fx.burst(this.x, this.y, 9, backdrop.theme.text, 620, Math.atan2(oy, ox), 1);
-      n++;
-    } else if (this.pair && oy > 0.5) n = Math.max(1, n - 1);
+    this.took += n;
+    const q = this.pair ? this.lead : this.struck;
+    if (this.spent.includes(q)) {
+      const { fx, backdrop } = this.g;
+      fx.ring(q.x, q.y, 20, 190, backdrop.theme.text, 9, 0.28);
+      fx.burst(q.x, q.y, 9, backdrop.theme.text, 620, Math.atan2(oy, ox), 1);
+    }
     return super.wound(n, ox, oy);
   }
 
   protected flinch(ox: number, oy: number): void {
-    if (this.pair && oy > 0.5 && !this.reeling && !this.closing && ++this.heads >= PATIENCE) {
-      this.heads = -1;
-      this.instead(this.upward());
-    }
     const q = this.pair ? this.lead : this.struck;
     q.pose.hurt = 1;
     if (this.pair) this.not(q).pose.hurt = 1;
+    this.knocks = 0;
     q.quiver = Math.max(q.quiver, 0.45);
     if (q.sharp || this.foot !== null) return;
     q.x = within(q.x + ox * 7, 60, 940);
     q.y -= Math.max(0, -oy) * 4;
+  }
+
+  /** A section of them has gone, and so has some of the cloth behind them: right along, and it doesn't heal. */
+  stagger(): void {
+    super.stagger();
+    this.took = this.knocks = 0;
+    const i = this.stage - 1;
+    const it = new Slit([352, 214, 470][i], [150, 210, 90][i], [770, 900, 640][i], true);
+    this.g.inside.page.things = [it, ...this.g.inside.page.things];
   }
 
   // --- coming in ----------------------------------------------------------------------------------------------------------
@@ -201,16 +248,20 @@ export class Shears extends Boss<Figure & ShearsPose> {
     this.openTo = 0;
     this.last = "";
     this.bag = [];
-    this.met = this.heads = 0;
+    this.met = this.heads = this.aloft = this.took = 0;
+    this.startled = -1;
+    this.knocks = 0;
+    this.kind = true;
     this.calm();
   }
 
   /** Nothing out, and nothing half done. */
   private calm(): void {
-    this.closing = this.walking = this.aghast = this.pose.parted = false;
+    this.closing = this.walking = this.through = this.pose.parted = false;
     this.foot = null;
+    this.spent = [];
     for (const b of [this.one, this.two]) {
-      b.sharp = b.whole = false;
+      b.sharp = b.whole = b.tail = false;
       b.grow = 1;
       b.pose.wind = 0;
     }
@@ -255,11 +306,22 @@ export class Shears extends Boss<Figure & ShearsPose> {
     yield* this.rest(0.35);
     if (this.stage > 1 && !this.pair) yield* this.rivet();
     for (;;) {
-      const next = this.choose();
-      this.last = next.name;
-      yield* next.call(this);
+      this.begins();
+      if (this.aloft > ALOFT) yield* this.upTheWall();
+      else if (this.knocks >= 3 || this.heads > PATIENCE) yield* this.excuseMe();
+      else {
+        const next = this.choose();
+        this.last = next.name;
+        yield* next.call(this);
+      }
       yield* this.rest(this.pair ? 0.35 : 0.45);
     }
+  }
+
+  /** This is the beginning of something. */
+  private begins(): void {
+    this.had = this.g.player.edgeCount;
+    this.took = 0;
   }
 
   /** Whatever is new to this section of them, first of all; and after that all of it, in any order, before any of it again. */
@@ -282,11 +344,43 @@ export class Shears extends Boss<Figure & ShearsPose> {
     return next;
   }
 
-  /** It has missed. He stays exactly as he is, for this long. */
-  private *missed(s: number): Script {
-    this.aghast = true;
-    yield* this.rest(s);
-    this.aghast = false;
+  /**
+   * It has missed, and he can't believe it. He stays exactly as he is, for this long, and has nothing to turn a blow aside with. If it
+   * hasn't missed, he begs your pardon, and he is on his guard while he does.
+   */
+  private *missed(s: number, ...who: Blade[]): Script {
+    if (this.got) {
+      yield* together(
+        ...who.map((b) => (this.pair ? this.rest(0.7) : b.bow(Math.sign(this.g.player.x - b.x) || 1, 0.8 / this.tempo, 0.8)))
+      );
+      return;
+    }
+    this.spent.push(...who);
+    try {
+      yield* this.rest(s);
+    } finally {
+      this.spent = this.spent.filter((b) => !who.includes(b));
+    }
+  }
+
+  /** It has taken him with it, end over end: to the far wall, if he is on your side of the page, and if he isn't to the near one. */
+  private *flung(b: Blade): Script {
+    const way = on(b.side, this.g.inside.page.side) ? this.far : -this.far;
+    const x = ENDS[way > 0 ? 1 : 0] + (this.pair ? -way * 20 : 0);
+    if (this.got || Math.abs(b.x - x) < 60) return void (yield* this.stands(b, x));
+    b.sharp = false;
+    b.pose.wind = 0;
+    b.grow = 1;
+    const [x0, y0, a0] = [b.x, b.y, b.a];
+    const turn = turnBy(a0, DOWN) + Math.sign(x - x0) * Math.PI * 2;
+    if (this.pair) this.openTo = 0.5;
+    yield* over(0.46, (u) => {
+      b.x = x0 + (x - x0) * u;
+      b.y = y0 + (STANDS - y0) * u - Math.sin(u * Math.PI) * 150;
+      b.a = a0 + turn * u;
+    });
+    b.a = DOWN;
+    this.stuckIn(b, x, FLOOR_Y, 0.6);
   }
 
   /** Back up on to his point, somewhere about here. */
@@ -302,7 +396,8 @@ export class Shears extends Boss<Figure & ShearsPose> {
     const { mine } = this;
     const { x } = this.g.player;
     const way = x > 500 ? -1 : 1;
-    const at = within(x + way * 70, 280, 720);
+    // Somebody in a corner is still inside it.
+    const at = within(x + way * 70, 258, 742);
     yield* together(this.sweep(mine, at, way, 0), this.sweep(this.not(mine), at, -way, 0.62));
   }
 
@@ -341,15 +436,14 @@ export class Shears extends Boss<Figure & ShearsPose> {
       b.a = a1 + way * 0.34 * Math.sin((u * Math.PI) / 2);
       b.about(cx, ROUND.y);
     });
-    yield* this.stands(b, cx, 0.3);
-    b.quiver = 0.8;
-    yield* late ? this.rest(0.5) : this.missed(1.15);
+    yield* this.flung(b);
+    yield* this.missed(1.7, b);
   }
 
-  /** Point first, from one wall into the other. The spine of him is somewhere to stand until he has got himself out. */
+  /** Point first, out of the wall behind you and into the other. The spine of him is somewhere to stand until he has got himself out. */
   private *thrown(): Script {
     const { mine } = this;
-    const way = this.g.player.x > 500 ? 1 : -1;
+    const way = this.far;
     yield* together(this.dart(mine, way, 0), this.dart(this.not(mine), -way, 0.7));
   }
 
@@ -374,7 +468,7 @@ export class Shears extends Boss<Figure & ShearsPose> {
         {
           kind: "way",
           pts: [
-            [x0, y],
+            [L + R - wall, y],
             [wall, y],
           ],
           w: 46,
@@ -388,11 +482,11 @@ export class Shears extends Boss<Figure & ShearsPose> {
       }
     );
     b.pose.wind = 0;
-    b.sharp = true;
+    b.sharp = b.tail = true;
     const [from, end] = [b.x, wall - way * (POINT - 12)];
     b.pose.sx = 1.1;
     yield* over(0.3, (u) => (b.x = from + (end - from) * (0.35 * u + 0.65 * u * u)));
-    b.sharp = false;
+    b.sharp = b.tail = false;
     this.stuckIn(b, wall, y, 1);
     let spine: Leaf | null = null;
     if (!low) {
@@ -401,7 +495,7 @@ export class Shears extends Boss<Figure & ShearsPose> {
       page.refresh();
     }
     try {
-      yield* this.missed(late ? 0.9 : 1.5);
+      yield* this.missed(1.9, b);
       // He would like his point back.
       for (let i = 0; i < 2; i++) {
         b.quiver = 0.7;
@@ -413,56 +507,142 @@ export class Shears extends Boss<Figure & ShearsPose> {
     yield* this.stands(b, end - way * 120, 0.4);
   }
 
-  /** One of them bows to you, very low, and stays there. The other is behind the page, and is coming through it. */
+  /**
+   * One of them bows to you, very low, and stays there. The other is behind the page, and is coming through it; and then he has gone
+   * back again, and there is the first one, with the back of his neck to you.
+   */
   private *afterYou(): Script {
     const { mine: polite } = this;
-    const rude = this.not(polite);
     const { player: p } = this.g;
-    const [here, there] = [polite.side as Side, rude.side as Side];
+    const manners = function* (this: Shears): Script {
+      // From just next to it, so that his bow is towards where it is going to be.
+      const at = within(p.x + this.far * POLITE, 130, 870);
+      yield* polite.hop(at, 70, 0.4 / this.tempo);
+      const foot = polite.at(POINT);
+      const to = Math.sign(p.x - at) || 1;
+      const low = (k: number) => {
+        polite.a = DOWN + to * k;
+        polite.stand(foot[0], foot[1]);
+      };
+      yield* over(1.1 / this.tempo, (u) => low(smooth(Math.min(1, u * 1.6))));
+      // And there he stays. He was so sure of it that he hasn't looked up.
+      yield* this.missed(1.75, polite);
+      yield* over(0.24 / this.tempo, (u) => low(1 - smooth(u)));
+    };
+    yield* together(manners.call(this), this.excuse(this.not(polite), 0.68));
+  }
+
+  /** "Excuse me." The one who isn't on your side comes through the page, exactly where you are, and goes back again. */
+  private *excuse(rude: Blade, s: number): Script {
+    const { player: p } = this.g;
+    const there = rude.side as Side;
+    const here = other(there);
     const way = p.x > 500 ? -1 : 1;
     const a = way > 0 ? 0.74 : Math.PI - 0.74;
     rude.pose.face = way;
     /** So that you are under the middle of him. */
-    const over_ = () => [p.x - Math.cos(a) * 60, Math.min(p.y, FLOOR_Y - 24) - Math.sin(a) * 60] as const;
-    const manners = function* (this: Shears): Script {
-      // From just next to it, so that his bow is towards where it is going to be.
-      const at = within(p.x - way * 215, 150, 850);
-      yield* polite.hop(at, 40, 0.34 / this.tempo);
-      yield* polite.bow(Math.sign(p.x - at) || 1, 1.75 / this.tempo, 1);
-    };
-    const comes = function* (this: Shears): Script {
-      yield* rude.to(...over_(), a, 0.4 / this.tempo);
-      yield* over(0.24 / this.tempo, () => {
-        const [x, y] = over_();
-        rude.x += (x - rude.x) * 0.24;
-        rude.y += (y - rude.y) * 0.24;
-      });
-      audio.inside.bladeSweep(rude.x, 0.68 / this.tempo);
-      yield* this.warn(
-        [{ kind: "cut", pts: rude.outline(NEAR) }],
-        0.68,
-        here,
-        (u) => {
-          rude.pose.wind = u;
-          rude.grow = 0.9;
-        },
-        true
-      );
-      rude.pose.wind = 0;
-      rude.side = here;
-      rude.sharp = rude.whole = true;
-      rude.size = rude.grow = NEAR;
-      Object.assign(rude.pose, { sx: NEAR, sy: NEAR });
-      audio.inside.through(here === "back");
-      this.stuckIn(rude, ...rude.at(POINT), 0.9);
-      yield* wait(0.13);
-      rude.sharp = rude.whole = false;
-      yield* this.missed(1.35);
-      rude.side = there;
-      audio.inside.through(there === "back");
-      yield* this.stands(rude, rude.x);
-    };
-    yield* together(manners.call(this), comes.call(this));
+    const spot = () => [p.x - Math.cos(a) * 60, Math.min(p.y, FLOOR_Y - 24) - Math.sin(a) * 60] as const;
+    yield* rude.to(...spot(), a, 0.4 / this.tempo);
+    yield* over(0.24 / this.tempo, () => {
+      const [x, y] = spot();
+      rude.x += (x - rude.x) * 0.24;
+      rude.y += (y - rude.y) * 0.24;
+    });
+    audio.inside.bladeSweep(rude.x, s / this.tempo);
+    const shape = { kind: "cut", pts: rude.outline(NEAR) } as const;
+    yield* this.warn(
+      [shape],
+      s,
+      here,
+      (u) => {
+        rude.pose.wind = u;
+        rude.grow = 0.9;
+      },
+      true
+    );
+    rude.pose.wind = 0;
+    rude.side = here;
+    rude.sharp = rude.whole = true;
+    rude.size = rude.grow = NEAR;
+    Object.assign(rude.pose, { sx: NEAR, sy: NEAR });
+    audio.inside.through(here === "back");
+    this.stuckIn(rude, ...rude.at(POINT), 0.9);
+    yield* wait(0.13);
+    rude.sharp = rude.whole = false;
+    yield* this.rest(0.2);
+    rude.side = there;
+    audio.inside.through(there === "back");
+    yield* this.flung(rude);
+    yield* this.missed(1.2, rude);
+  }
+
+  /**
+   * You have been hammering at them in one place, or jumping up and down on their heads, and there is a limit to it. The one who is in
+   * front of you gets out of the way for the other. The first time he is in no hurry.
+   */
+  private *excuseMe(): Script {
+    const s = this.kind ? 1 : 0.7;
+    this.kind = false;
+    const heads = this.heads > PATIENCE;
+    this.knocks = this.heads = 0;
+    if (this.pair) {
+      if (heads) yield* this.upward();
+      else yield* this.snip(s + 0.1);
+      return;
+    }
+    const { mine } = this;
+    yield* together(this.flung(mine), this.excuse(this.not(mine), s));
+    yield* this.missed(1.3, mine);
+  }
+
+  /** Nobody can be got at up there, from down here. So they cut all of it, from the floor to the lid, on both sides of the page. */
+  private *upTheWall(): Script {
+    const s = this.kind ? 1.15 : 0.8;
+    this.kind = false;
+    const x = within(this.g.player.x, L + RUN.wall / 2, R - RUN.wall / 2);
+    const who = this.pair ? [this.lead] : [this.one, this.two];
+    const foot = FLOOR_Y - 84;
+    if (this.pair) this.openTo = 0.24;
+    yield* together(...who.map((b) => b.to(x, foot, -DOWN, 0.5 / this.tempo)));
+    audio.inside.bladeSweep(x, s / this.tempo);
+    const all = { kind: "box", x: x - RUN.wall / 2, y: L, w: RUN.wall, h: FLOOR_Y - L } as const;
+    yield* this.warn([all], s, "both", (u) => {
+      for (const b of who) {
+        b.pose.wind = u;
+        b.x = x + Math.sin(u * 60) * 1.6 * u;
+        b.y = foot + 14 * smooth(u);
+      }
+      if (this.pair) {
+        this.windUp(u);
+        this.openTo = 0.24 + 0.3 * Math.abs(Math.sin(u * u * 13));
+      }
+    });
+    this.windUp(0);
+    for (const b of who) {
+      b.sharp = b.whole = true;
+      b.grow = 1.35;
+    }
+    this.through = this.pair;
+    this.strips.forEach((q, i) => Math.abs(STRIPS[i].wall - x) < RUN.wall / 2 && q.cut(STRIPS[i].wall, 500));
+    let snips = 0;
+    yield* over(0.42, (u) => {
+      for (const b of who) b.y = foot + (L + POINT - foot) * u;
+      if (this.pair) this.openTo = this.pose.joined = 0.1 + 0.5 * Math.abs(Math.cos(u * 4 * Math.PI));
+      if (u * 4 < snips) return;
+      snips++;
+      audio.inside.snip(x);
+      this.g.fx.scrap(x, who[0].y - POINT, DOWN, 380, 14, this.g.backdrop.theme.slab);
+    });
+    for (const b of who) {
+      b.sharp = b.whole = false;
+      b.grow = 1;
+      this.stuckIn(b, x, L + 10, 0.8);
+    }
+    this.through = false;
+    this.aloft = 0;
+    yield* this.rest(0.25);
+    yield* together(...who.map((b) => this.flung(b)));
+    yield* this.missed(1.4, ...who);
   }
 
   /** One down each wall, and in towards each other, right through the page. There is a gap between them, and they stop there. */
@@ -518,9 +698,11 @@ export class Shears extends Boss<Figure & ShearsPose> {
       left.a = DOWN - 0.14 * Math.sin(u * Math.PI);
       right.a = DOWN + 0.14 * Math.sin(u * Math.PI);
     });
-    yield* this.missed(1.25);
+    // Which they haven't, and they have run into each other. Back they go, on their heels, the way that they came.
     [mine.side, theirs.side] = sides;
-    yield* together(this.stands(left, left.x - 90), this.stands(right, right.x + 90));
+    yield* this.rest(0.12);
+    yield* together(this.flung(left), this.flung(right));
+    yield* this.missed(2, left, right);
   }
 
   // --- together again -------------------------------------------------------------------------------------------------------
@@ -556,16 +738,17 @@ export class Shears extends Boss<Figure & ShearsPose> {
   }
 
   /** Open, as wide as they go, with you in the middle of it. Three times running, later on, and each time where you have got to. */
-  private *snip(): Script {
+  private *snip(first = 0.8): Script {
     const n = this.stage > 2 ? 3 : 1;
-    for (let i = 0; i < n; i++) {
-      yield* this.bite(i ? 0.5 : 0.8);
+    for (let i = 0; i < n && !this.got; i++) {
+      yield* this.bite(i ? 0.5 : first);
       if (i < n - 1) yield* this.rest(0.12);
     }
     const { lead } = this;
     // Shut, with nothing in it. It is a moment before either of them can believe it.
     yield* over(0.22, (u) => (lead.y += (Math.min(lead.y, 800) + 12 - lead.y) * u * 0.2));
-    yield* this.missed(n > 1 ? 1.5 : 1.25);
+    yield* this.flung(lead);
+    yield* this.missed(n > 1 ? 1.7 : 1.5, lead);
   }
 
   /** With the page between them. One blade is on your side and the other isn't, so that half of what they cut is only on the other. */
@@ -629,7 +812,6 @@ export class Shears extends Boss<Figure & ShearsPose> {
   /** You have been jumping up and down on their heads, and there is a limit. Over they go, and it is the other end of them that is up. */
   private *upward(): Script {
     const { lead } = this;
-    this.calm();
     lead.side = this.not(lead).side = "both";
     this.openTo = 0.3;
     yield* lead.to(within(lead.x, 130, 870), Math.min(lead.y + 40, 740), -DOWN, 0.3 / this.tempo);
@@ -637,7 +819,8 @@ export class Shears extends Boss<Figure & ShearsPose> {
     const wedge = { kind: "arc", x: lead.x, y: lead.y, r0: 0, r1: POINT + 20, a0: a - WIDE, a1: a + WIDE } as const;
     yield* this.shut(a, 0.6, (each) => this.warn([wedge], 0.6, "both", each));
     this.openTo = 0.06;
-    yield* this.missed(1.4);
+    yield* this.flung(lead);
+    yield* this.missed(1.5, lead);
     this.heads = 0;
   }
 
@@ -648,12 +831,12 @@ export class Shears extends Boss<Figure & ShearsPose> {
   /** From one wall to the other with both blades going, cutting the page as they go; and whatever is hanging in the way of it. */
   private *along(): Script {
     const high = this.g.player.y < 700;
-    let way = this.g.player.x > this.lead.x ? 1 : -1;
-    if (Math.abs(this.lead.x - 500) < 200) way = this.g.player.x > 500 ? 1 : -1;
-    yield* this.cutAlong(way, high ? RUN.high : RUN.low, 0.8);
-    if (this.stage > 2) yield* this.cutAlong(-way, high ? RUN.low : RUN.high, 0.62);
+    // They finish up in the wall that is the furthest from you.
+    const twice = this.stage > 2;
+    yield* this.cutAlong(this.far * (twice ? -1 : 1), high ? RUN.high : RUN.low, 0.8);
+    if (twice && !this.got) yield* this.cutAlong(this.far, high ? RUN.low : RUN.high, 0.66);
     this.openTo = 0.12;
-    yield* this.missed(1.35);
+    yield* this.missed(1.9, this.lead);
   }
 
   private *cutAlong(way: number, y: number, s: number): Script {
@@ -674,7 +857,7 @@ export class Shears extends Boss<Figure & ShearsPose> {
     this.windUp(0);
     lead.sharp = true;
     const slit = new Slit(y, x0 + way * 60, x0 + way * 60);
-    page.things = [...page.things.filter((t) => t.kind !== "slit"), slit];
+    page.things = [...page.things.filter((t) => !(t instanceof Slit) || t.kept), slit];
     let snips = 0;
     const from = lead.x;
     yield* over(Math.abs(x1 - from) / 660, (u) => {
@@ -727,7 +910,7 @@ export class Shears extends Boss<Figure & ShearsPose> {
     this.pose.joined = spread;
     this.step(lead.x);
     this.walking = true;
-    for (let i = 0; i < (this.stage > 2 ? 5 : 4); i++) {
+    for (let i = 0; i < (this.stage > 2 ? 5 : 4) && !this.got; i++) {
       const to = within(p.x + p.vx * 0.3, 84, 916);
       // With this one going and that one staying: how near to you it can come down.
       const reach = (from: number, still: number) => {
@@ -778,7 +961,8 @@ export class Shears extends Boss<Figure & ShearsPose> {
     }
     // Which is as far as he goes before lunch.
     this.walking = false;
-    yield* this.missed(1.2);
+    yield* this.flung(lead);
+    yield* this.missed(1.5, lead);
     this.openTo = 0;
   }
 
@@ -882,7 +1066,11 @@ export class Shears extends Boss<Figure & ShearsPose> {
   protected hold(dt: number): void {
     const { one, two, pose, lead } = this;
     const { player: p } = this.g;
-    if (p.ground && this.heads > 0) this.heads = 0;
+    if (Math.abs(p.x - this.perch) > STILL) [this.perch, this.aloft] = [p.x, Math.min(this.aloft, 1)];
+    this.aloft = p.ground ? Math.max(0, this.aloft - 6 * dt) : this.aloft + dt;
+    this.since += dt;
+    this.had = Math.max(this.had, p.edgeCount);
+    if (p.ground && this.heads <= PATIENCE) this.heads = Math.max(0, this.heads - dt * 2);
     // On a walk, the red is only out for as long as a foot is coming down.
     lead.blunt = this.walking && this.foot === null;
     for (const b of [one, two]) b.hold(dt, [p.x, p.y]);
