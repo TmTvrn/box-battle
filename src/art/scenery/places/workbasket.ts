@@ -1,4 +1,7 @@
-/** The second face: a workbasket, from the bottom of it. The lid is off, and it is a long way up to the handle. */
+/**
+ * The second face: a workbasket, from the bottom of it. The lid is off, and it is a long way up to the handle. What else there is in
+ * it is in haberdashery.ts, and all of it is sewn into the same lining.
+ */
 
 import { blob, gouge } from "@/art/paper/edges";
 import type { Ctx } from "@/art/paper/pen";
@@ -40,7 +43,7 @@ const loose =
 const LOOSE = [166, 300] as const;
 
 /** What something hangs by, from there up to `top`, which is behind the next thing. */
-function line(q: Ctx, c: Tones, x: number, y: number, top: number): void {
+export function line(q: Ctx, c: Tones, x: number, y: number, top: number): void {
   q.strokeStyle = css(mix(c.body, c.lit, 0.5));
   q.lineWidth = 2.6;
   q.beginPath();
@@ -49,11 +52,50 @@ function line(q: Ctx, c: Tones, x: number, y: number, top: number): void {
   q.stroke();
 }
 
-export const workbasket: Place = {
+/** What is the same all over it: the cloth, how it goes by, and the edge of the lining down both sides. */
+export const lined = (own: Pick<Place, "sky" | "light"> & Partial<Place>): Place => ({
   dial: null,
   facing: "cloth",
   wrap: "xy",
   ways: { mid: "y", near: "y", front: "y", close: null },
+  deep: blank,
+  far: blank,
+  mid: blank,
+  near: blank,
+  front(q, c) {
+    // Selvedge down both sides, and stitches in it.
+    for (const way of [1, -1]) {
+      const x = way > 0 ? 0 : SIZE;
+      card(
+        q,
+        () => {
+          q.moveTo(x - way * 60, -1);
+          for (let y = 0; y <= SIZE; y += 20) q.lineTo(x + way * (56 + Math.sin((y / SIZE) * TAU * 3 + way) * 9), y);
+          q.lineTo(x - way * 60, SIZE + 1);
+        },
+        c.body,
+        0
+      );
+      for (const [color, d] of [
+        [c.dim, 2],
+        [mix(c.body, c.lit, 3), 0],
+      ] as const) {
+        q.fillStyle = css(color, 0.8);
+        q.beginPath();
+        for (let y = 8; y < SIZE; y += 25)
+          gouge(q, x + way * 46 + d + Math.sin((y / SIZE) * TAU * 3 + way) * 9 * way, y + d, Math.PI / 2, 15, 3.4);
+        q.fill();
+      }
+    }
+  },
+  close(q, c) {
+    darkCorner(q, c, 0, 0, 190, 200);
+    darkCorner(q, c, 1000, 0, -160, 260);
+  },
+  ...own,
+});
+
+export const workbasket = lined({
   light: {
     at: [300, -900],
     shafts: [
@@ -108,7 +150,6 @@ export const workbasket: Place = {
     );
     printed(q, 0.3, 0.05);
   },
-  deep: blank,
   far(q, c, r) {
     // Threads that go all the way up, and a button or two that never got sewn on.
     q.strokeStyle = css(mix(c.body, c.lit, 0.42));
@@ -151,35 +192,5 @@ export const workbasket: Place = {
     line(q, c, 12, 330, -496);
     button(q, r, c, 12, 420, 92, -0.3, 0.9, 2, mix(c.body, c.lit, 0.22));
   },
-  front(q, c) {
-    // Selvedge down both sides, and stitches in it.
-    for (const way of [1, -1]) {
-      const x = way > 0 ? 0 : SIZE;
-      card(
-        q,
-        () => {
-          q.moveTo(x - way * 60, -1);
-          for (let y = 0; y <= SIZE; y += 20) q.lineTo(x + way * (56 + Math.sin((y / SIZE) * TAU * 3 + way) * 9), y);
-          q.lineTo(x - way * 60, SIZE + 1);
-        },
-        c.body,
-        0
-      );
-      for (const [color, d] of [
-        [c.dim, 2],
-        [mix(c.body, c.lit, 3), 0],
-      ] as const) {
-        q.fillStyle = css(color, 0.8);
-        q.beginPath();
-        for (let y = 8; y < SIZE; y += 25)
-          gouge(q, x + way * 46 + d + Math.sin((y / SIZE) * TAU * 3 + way) * 9 * way, y + d, Math.PI / 2, 15, 3.4);
-        q.fill();
-      }
-    }
-  },
-  close(q, c) {
-    darkCorner(q, c, 0, 0, 190, 200);
-    darkCorner(q, c, 1000, 0, -160, 260);
-  },
   hanging: () => [hung("mid", LOOSE[0], LOOSE[1], 80, loose(20, 4), 2.6)],
-};
+});

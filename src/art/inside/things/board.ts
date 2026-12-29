@@ -92,6 +92,8 @@ function pin(ctx: Ctx, th: Theme, r: number, body: RGB): void {
 function path(ctx: Ctx, th: Theme, m: Arm, here: boolean): void {
   const { x, y, r, waits, from = 0, lap, on, round = waits ?? 0, steps } = m.plan;
   const [alpha, wide] = here ? [0.8, 3.6] : [0.42, 2.4];
+  // Somebody is still drawing it: how far she has got, and the rest is only where she is going to.
+  const { inked } = m;
   const tick = (p: { x: number; y: number }, a: number) =>
     pencil(ctx, th, alpha, wide, () => {
       ctx.moveTo(p.x - Math.cos(a) * 11, p.y - Math.sin(a) * 11);
@@ -101,14 +103,17 @@ function path(ctx: Ctx, th: Theme, m: Arm, here: boolean): void {
   if (!here) ctx.setLineDash([13, 12]);
   if (!on) {
     const a0 = from * TAU;
-    drawn(ctx, th, x, y, r, alpha, wide, a0, a0 + (waits ? waits / lap : 1) * TAU);
+    const all = (waits ? waits / lap : 1) * TAU;
+    if (inked < 1) drawn(ctx, th, x, y, r, alpha * 0.36, wide * 0.7, a0, a0 + all);
+    if (inked) drawn(ctx, th, x, y, r, alpha, wide, a0, a0 + all * inked);
   } else
-    pencil(ctx, th, alpha, wide, () => {
-      for (let i = 0; i <= 260; i++) {
-        const p = m.tip((round * i) / 260);
-        ctx.lineTo(p.x, p.y);
-      }
-    });
+    for (const [k, a] of inked < 1 ? ([[1, 0.4], [inked, 1]] as const) : ([[1, 1]] as const)) // prettier-ignore
+      pencil(ctx, th, alpha * a, wide, () => {
+        for (let i = 0; i <= 260 * k; i++) {
+          const p = m.tip((round * i) / 260);
+          ctx.lineTo(p.x, p.y);
+        }
+      });
   ctx.restore();
   if (waits) for (const t of [0, waits]) tick(m.tip(t), on ? 0 : Math.atan2(m.tip(t).y - y, m.tip(t).x - x));
   else {

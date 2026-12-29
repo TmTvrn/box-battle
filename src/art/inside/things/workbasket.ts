@@ -28,7 +28,7 @@ function along(ctx: Ctx, pts: readonly Spot[]): void {
 }
 
 /** Pulled tight. `ready` is how nearly it is there again, while what it holds is being wound up. */
-function thread(ctx: Ctx, th: Theme, pts: readonly Spot[], here: boolean, time: number): void {
+export function thread(ctx: Ctx, th: Theme, pts: readonly Spot[], here: boolean, time: number): void {
   if (!here) {
     ctx.save();
     ctx.strokeStyle = css(BONE, 0.6);
@@ -124,7 +124,7 @@ function tied(ctx: Ctx, th: Theme, p: Spot, here: boolean): void {
 }
 
 /** A small wooden wheel on a pin. */
-function pulley(ctx: Ctx, th: Theme, { x, y }: Spot, turn: number): void {
+export function pulley(ctx: Ctx, th: Theme, { x, y }: Spot, turn: number): void {
   const wood = mix(th.tint, th.wall, 0.34);
   disc(ctx, x + 4, y + 8, 18);
   ctx.fillStyle = "rgb(0 0 0 / 0.3)";
@@ -149,7 +149,7 @@ function pulley(ctx: Ctx, th: Theme, { x, y }: Spot, turn: number): void {
 }
 
 /** Flat, woven, and marked off in inches down both edges of it. */
-function tape(ctx: Ctx, th: Theme, pts: readonly Spot[], shift: number, here = true): void {
+export function tape(ctx: Ctx, th: Theme, pts: readonly Spot[], shift: number, here = true): void {
   ctx.save();
   ctx.lineJoin = "round";
   along(ctx, pts);
@@ -193,7 +193,7 @@ function lip(ctx: Ctx, th: Theme, x: number, y: number, w: number): void {
 }
 
 /** A reel, on its end: a wooden cheek above and below, and as much thread as it will take. */
-function reel(ctx: Ctx, th: Theme, x: number, y: number, w: number, h: number, wound: RGB, seed: number): void {
+export function reel(ctx: Ctx, th: Theme, x: number, y: number, w: number, h: number, wound: RGB, seed: number): void {
   const cheek = Math.min(26, h * 0.24);
   const wood = mix(th.tint, th.wall, 0.2);
   const [y0, y1] = [y + cheek, y + h - cheek];
