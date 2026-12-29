@@ -15,6 +15,7 @@ import { covers, drawTop, face, ghost, isSunk, near, outline, shadow, shape, top
 import { deepen, isDeep } from "./depth";
 import { EACH, busy, forgetPieces, letGo, piece, pieces, put, scale, type Pieces } from "./pieces";
 import { turned, type Turning } from "./turning";
+import { whose } from "./whose";
 
 /** One side of the page. */
 interface Face {
@@ -109,17 +110,10 @@ export function layAhead(side: Side, th: Theme, v: View): void {
   if (laid && !busy) eachPiece(side, th, v, null, false);
 }
 
-/** Whose picture it is: one for each side of everything that moves. */
-const sides = new WeakMap<Leaf, Record<Side, object>>();
-const pictureOf = (s: Leaf, side: Side): object => {
-  let both = sides.get(s);
-  if (!both) sides.set(s, (both = { front: {}, back: {} }));
-  return both[side];
-};
 /** One that moves, on its own: the same picture of it, wherever it has got to. */
 export function moving(ctx: Ctx, th: Theme, s: Leaf, side: Side, wet: Wet): void {
   const like = (s.solid ? 0 : isSunk(s, wet) ? 1 : 2) + (s.side === "both" ? 0 : s.side === "front" ? 4 : 8);
-  still(ctx, th, pictureOf(s, side), s.x - 4, s.y + s.dip - 4, s.w + 8, s.h + 8, like, (q) => {
+  still(ctx, th, whose(s, side), s.x - 4, s.y + s.dip - 4, s.w + 8, s.h + 8, like, (q) => {
     shape(q, th, s);
     face(q, th, s, wet);
   });

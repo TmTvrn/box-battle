@@ -10,6 +10,7 @@ import type { BlotPose } from "@/game/inside/bosses/poses";
 import type { Sump } from "@/game/inside/things/sump";
 import type { Thing } from "@/game/inside/things/thing";
 import { BONE, INK, css, hex, mix, type Theme } from "@/game/palette";
+import { kept } from "../kept";
 import { draws } from "./draws";
 
 /** Somebody who is still in the page, and the places where it has worn through and you can see them. */
@@ -124,13 +125,12 @@ function cutsOf(it: Sump): Cuts {
 }
 
 draws<Sump>("sump", (it, { ctx, th, time, side }) => {
-  const { hole, sheets, all } = cutsOf(it);
   const { x, y, w, h, him } = it;
   ctx.save();
-  ctx.clip(all);
-  // What is in it, and who.
-  ctx.save();
-  ctx.clip(hole);
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
+  // What is in it, and who. As much of it as comes outside the hole goes under the edges of that.
   halo(ctx, x + w * 0.6, y + h * 0.3, h * 0.9, mix(th.haze, BONE, 0.6), side === "back" ? 0.2 : 0.4);
   if (him) inkling(ctx, him, time, th);
   const top = it.level(side);
@@ -151,7 +151,18 @@ draws<Sump>("sump", (it, { ctx, th, time, side }) => {
     ctx.ellipse(x + w * (at + long / 2) + Math.sin(time * 0.4 + at * 9) * 8, top + 13, (w * long) / 2, 2.6, 0, 0, TAU);
     ctx.fill();
   }
-  // Its own edge throws a shadow on all that.
+  ctx.restore();
+  kept(ctx, th, it, side, { x0: x - 2, y0: y - 2, x1: x + w + 2, y1: y + h + 13 }, (q) => edges(q, th, it));
+});
+
+/** All of it that stays the same: the shadow its own edge throws on what is in there, and what it has soaked through. */
+function edges(ctx: Ctx, th: Theme, it: Sump): void {
+  const { hole, sheets, all } = cutsOf(it);
+  const { x, y, w, h } = it;
+  ctx.save();
+  ctx.clip(all);
+  ctx.save();
+  ctx.clip(hole);
   ctx.lineWidth = 15;
   ctx.strokeStyle = "rgb(0 0 0 / 0.26)";
   ctx.translate(4, 7);
@@ -185,4 +196,4 @@ draws<Sump>("sump", (it, { ctx, th, time, side }) => {
     ctx.fill();
   }
   ctx.restore();
-});
+}

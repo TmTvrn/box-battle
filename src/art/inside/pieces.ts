@@ -138,9 +138,15 @@ export function piece(
     held += w * h;
     busy = true;
   }
+  // Somebody may have held on to these since they were last forgotten.
+  all.add(these);
   these.set(n, it);
   return it;
 }
+
+/** Is any of this in the window, measured in units of the world? */
+export const inWindow = ({ canvas }: Ctx, x0: number, y0: number, x1: number, y1: number): boolean =>
+  x1 * scale + atX > 0 && x0 * scale + atX < canvas.width && y1 * scale + atY > 0 && y0 * scale + atY < canvas.height;
 
 /** On to the window, pixel for pixel. The pen has to be at the corner of the window, and a pixel to a unit. */
 export function put(ctx: Ctx, { img, x, y }: Piece): void {

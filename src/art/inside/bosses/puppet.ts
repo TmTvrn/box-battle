@@ -196,11 +196,15 @@ export function leaning(s: Stuff, a: number, light: Pt): RGB {
 }
 
 const WHOLE = 4000;
-/** Everywhere that isn't in it, once it has been moved a little. */
-function beyond({ path }: Rim, dx: number, dy: number): Path2D {
-  const q = new Path2D();
-  q.rect(-WHOLE, -WHOLE, WHOLE * 2, WHOLE * 2);
-  q.addPath(path, new DOMMatrix([1, 0, 0, 1, dx, dy]));
+const outsides = new WeakMap<Rim, Path2D>();
+/** Everywhere that isn't in it. Most of them are the same from frame to frame, so it is kept. */
+function beyond(rim: Rim): Path2D {
+  let q = outsides.get(rim);
+  if (!q) {
+    outsides.set(rim, (q = new Path2D()));
+    q.rect(-WHOLE, -WHOLE, WHOLE * 2, WHOLE * 2);
+    q.addPath(rim.path);
+  }
   return q;
 }
 
@@ -242,8 +246,9 @@ export function card(ctx: Ctx, rim: Rim, s: Stuff, light: Pt, o: Card = {}): voi
   const along = (k: number, color: string) => {
     ctx.save();
     ctx.fillStyle = color;
+    ctx.translate(lx * k, ly * k);
     parts.forEach((q, i) => {
-      const out = beyond(q, lx * k, ly * k);
+      const out = beyond(q);
       if (i < parts.length - 1) ctx.clip(out, "evenodd");
       else ctx.fill(out, "evenodd");
     });
