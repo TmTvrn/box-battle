@@ -44,17 +44,16 @@ export const makeBrad = (x: number, y: number, side: Where): Brad => ({
 });
 
 export function moveBrad(b: Brad): void {
+  // Most of them have not been touched.
+  if (!b.rest && !b.struck && !b.av && !b.dx && !b.dy && !b.vx && !b.vy) return;
   b.rest = Math.max(0, b.rest - DT);
   b.struck = Math.max(0, b.struck - DT / 0.12);
   b.a += b.av * DT;
   b.av *= Math.exp(-2.4 * DT);
-  for (const [d, v] of [
-    ["dx", "vx"],
-    ["dy", "vy"],
-  ] as const) {
-    b[v] += (-520 * b[d] - 15 * b[v]) * DT;
-    b[d] += b[v] * DT;
-  }
+  b.vx += (-520 * b.dx - 15 * b.vx) * DT;
+  b.dx += b.vx * DT;
+  b.vy += (-520 * b.dy - 15 * b.vy) * DT;
+  b.dy += b.vy * DT;
 }
 
 /** Struck, from this way. How much spring there was in it. */

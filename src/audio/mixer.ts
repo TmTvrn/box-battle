@@ -214,10 +214,13 @@ export class Mixer {
     for (let ch = 0; ch < 2; ch++) {
       const out = echo.getChannelData(ch);
       let low = 0;
+      let loud = 1;
       for (let i = 0; i < out.length; i++) {
         const t = i / out.length;
+        // This is done while somebody is pressing their first key, and nobody can hear it go down in steps this small.
+        if (i % 64 === 0) loud = Math.pow(1 - t, 2.6);
         low += (Math.random() * 2 - 1 - low) * (0.55 - 0.45 * t);
-        out[i] = low * Math.pow(1 - t, 2.6);
+        out[i] = low * loud;
       }
     }
     return echo;

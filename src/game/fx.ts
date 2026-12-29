@@ -1,4 +1,5 @@
 import { TAU } from "@/engine/math";
+import { sift } from "@/engine/sift";
 import { save } from "./save";
 import type { RGB } from "./palette";
 
@@ -183,7 +184,7 @@ export class Fx {
       s.a += s.va * dt;
       s.life -= dt;
     }
-    this.shards = this.shards.filter((s) => s.life > 0);
+    sift(this.shards, (s) => s.life > 0);
     for (const s of this.scraps) {
       // Thrown, and then it is only paper.
       const k = Math.exp(-4.2 * dt);
@@ -195,18 +196,18 @@ export class Fx {
       s.turn += s.turnV * dt;
       s.life -= dt;
     }
-    this.scraps = this.scraps.filter((s) => s.life > 0);
+    sift(this.scraps, (s) => s.life > 0);
     for (const s of this.shocks) s.t += dt / 0.5;
-    this.shocks = this.shocks.filter((s) => s.t < 1);
+    sift(this.shocks, (s) => s.t < 1);
     for (const r of this.rings) {
       r.r += (r.to - r.r) * (1 - Math.exp(-9 * dt));
       r.life -= dt;
     }
-    this.rings = this.rings.filter((r) => r.life > 0);
+    sift(this.rings, (r) => r.life > 0);
     for (const s of this.streaks) s.life -= dt / 0.14;
-    this.streaks = this.streaks.filter((s) => s.life > 0);
+    sift(this.streaks, (s) => s.life > 0);
     for (const s of this.ghosts) s.life -= dt / 0.2;
-    this.ghosts = this.ghosts.filter((s) => s.life > 0);
+    sift(this.ghosts, (s) => s.life > 0);
     this.flash = Math.max(0, this.flash - dt * 6);
   }
 

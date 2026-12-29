@@ -30,8 +30,11 @@ const BLOWN = {
 const MOUTHS: Partial<Record<Wind, readonly [number, number, number]>> = { horn: [1.2, 5.5, 2.6], comb: [3, 5, 4] };
 export type Wind = keyof typeof REEDS;
 
+export const WINDS = Object.keys(REEDS) as Wind[];
+
 const reeds: Partial<Record<Wind, PeriodicWave>> = {};
-const reedOf = (ctx: AudioContext, who: Wind): PeriodicWave =>
+/** What each of them is made of. The first time takes a moment, so it is done before they are wanted. */
+export const reedOf = (ctx: AudioContext, who: Wind): PeriodicWave =>
   (reeds[who] ??= ctx.createPeriodicWave(new Float32Array(REEDS[who].length + 1), new Float32Array([0, ...REEDS[who]])));
 
 interface Blown {

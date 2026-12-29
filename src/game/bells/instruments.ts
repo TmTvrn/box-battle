@@ -1,4 +1,5 @@
 import type { Mood } from "@/audio/score";
+import { sift } from "@/engine/sift";
 import { DT } from "@/engine/time";
 import type { Game } from "@/game/game";
 import { FAR, MAX_NOTES } from "@/game/tuning";
@@ -129,6 +130,6 @@ export class Instruments {
       if (!q.t) for (const way of [-1, 1]) wind.push(q.x + cam.x + way * 60, 820 + cam.y, way * 1700 * q.amp, -700 * q.amp, 1000);
       q.t += DT;
     }
-    this.quakes = this.quakes.filter((q) => q.t < 0.8);
+    sift(this.quakes, (q) => q.t < 0.8);
   }
 }

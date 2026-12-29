@@ -1,5 +1,6 @@
 import type { Box } from "@/engine/shapes";
 import { overlap } from "@/engine/shapes";
+import { sift } from "@/engine/sift";
 import type { Game } from "@/game/game";
 import { PLAYER, THROUGH } from "@/game/tuning";
 import type { Slab } from "@/game/world/ground";
@@ -51,7 +52,7 @@ export class Page {
     this.brads = room.brads;
     this.things = room.things;
     this.marks = [];
-    this.was = [];
+    this.moving.length = 0;
     this.t = 0;
     this.since = 99;
     this.show("front");
@@ -63,7 +64,7 @@ export class Page {
     this.brads = [];
     this.things = [];
     this.marks = [];
-    this.was = [];
+    this.moving.length = 0;
     this.side = "front";
     this.since = 99;
   }
@@ -78,7 +79,9 @@ export class Page {
 
   /** How far up you would be under something wet here, on this side of it; or no way at all. */
   wet(x: number, side = this.side): number {
-    return this.things.reduce((y, t) => Math.min(y, t.skin?.(x, side) ?? Infinity), Infinity);
+    let y = Infinity;
+    for (const t of this.things) if (t.skin) y = Math.min(y, t.skin(x, side));
+    return y;
   }
 
   /** Something has been added to it, or taken away. */
@@ -131,13 +134,18 @@ export class Page {
     this.t += dt * pace;
     this.since += dt;
     for (const m of this.marks) m.t += dt;
-    this.marks = this.marks.filter((m) => m.t < MARKED);
+    sift(this.marks, (m) => m.t < MARKED);
     for (const s of this.leaves) {
       s.dx = 0;
       s.dipV += (-420 * s.dip - 22 * s.dipV) * dt;
       s.dip += s.dipV * dt;
     }
-    this.was = this.things.flatMap((t) => t.leaves ?? []).map((s) => [s, s.x, s.y] as const);
+    this.moving.length = this.was.length = 0;
+    for (const t of this.things)
+      for (const s of t.leaves ?? []) {
+        this.moving.push(s);
+        this.was.push(s.x, s.y);
+      }
     for (const t of this.things) t.update(dt * pace, this.t);
     for (const s of this.leaves) s.loaded = false;
     this.brads.forEach(moveBrad);
@@ -153,8 +161,10 @@ export class Page {
     const h = PLAYER.half - 2;
     const into = (s: Leaf | Slab, less = 0) =>
       p.x + h - less > s.x && p.x - h + less < s.x + s.w && p.y + h - less > s.y && p.y - h + less < s.y + s.h;
-    for (const [s, x, y] of this.was) {
-      const [dx, dy] = [s.x - x, s.y - y];
+    for (let i = 0; i < this.moving.length; i++) {
+      const s = this.moving[i];
+      const dx = s.x - this.was[i * 2];
+      const dy = s.y - this.was[i * 2 + 1];
       if (!s.solid || (!dx && !dy) || !on(s.side, this.side) || !into(s)) continue;
       // You are on it, and it may have given a little under you: that isn't being hit by it.
       if (p.ground === s) p.y = Math.min(p.y, s.y - PLAYER.half);
@@ -192,8 +202,9 @@ export class Page {
     }
     return false;
   }
-  /** Where everything that moves was, a tick ago. */
-  private was: (readonly [Leaf, number, number])[] = [];
+  /** Everything that moves, and where each of them was a tick ago: x, y, x, y. */
+  private readonly moving: Leaf[] = [];
+  private readonly was: number[] = [];
 
   /** Leave one of these here. */
   mark(kind: Mark["kind"], x: number, y: number, a = 0): void {

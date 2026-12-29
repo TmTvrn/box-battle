@@ -1,5 +1,6 @@
 import { Dice } from "@/engine/dice";
 import type { Script } from "@/engine/script";
+import { sift } from "@/engine/sift";
 import { DT } from "@/engine/time";
 import { audio } from "@/audio/audio";
 import { Court } from "@/game/court/court";
@@ -234,7 +235,7 @@ export class Game {
     this.king.update(DT);
 
     for (const s of this.shots) stepShot(this, s, DT);
-    this.shots = this.shots.filter((s) => s.alive);
+    sift(this.shots, (s) => s.alive);
     this.court.update();
     this.hazards.update(DT);
     this.solids.update(DT);

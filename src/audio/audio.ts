@@ -21,15 +21,17 @@ import { leading } from "./effects/sound";
 import { story } from "./effects/story";
 import { workshop } from "./effects/workshop";
 import { BASS, RHYTHM } from "./harmony";
+import { BOWS, bodyOf } from "./instruments/bow";
 import { choirOf } from "./instruments/choir";
 import { DRUMS, drumOf } from "./instruments/drumkit";
 import { barOf } from "./instruments/bars";
 import { stringOf } from "./instruments/strings";
+import { WINDS, reedOf } from "./instruments/wind";
 import { buildMixer, openMixer, type Mixer } from "./mixer";
 
 let volumes = { sound: 1, music: 1 };
 
-/** Tunes up before anybody has to play: every drum, and every string in the score, a few at a time. */
+/** Tunes up before anybody has to play: every drum, every string in the score, and whoever blows or bows, a few at a time. */
 function tuneUp(mixer: Mixer): void {
   const strings = (n: number, low: number, touch: Parameters<typeof stringOf>[2]) =>
     Array.from({ length: n }, (_, i) => () => stringOf(mixer, low + i, touch));
@@ -43,6 +45,8 @@ function tuneUp(mixer: Mixer): void {
     ...strings(36, RHYTHM, "mute"),
     ...strings(36, RHYTHM, "harp"),
     ...strings(36, RHYTHM, "quill"),
+    ...WINDS.map((who) => () => reedOf(mixer.ctx, who)),
+    ...BOWS.map((who) => () => bodyOf(mixer.ctx, who)),
   ].forEach((make, i) => window.setTimeout(make, 40 + i * 14));
 }
 
