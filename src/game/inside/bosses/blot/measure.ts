@@ -43,12 +43,18 @@ export const THIRD = { w: 300, top: 360 } as const;
 export const PACK = 110;
 /** How much of it anybody can have in one go. Then it has had enough of lying there. */
 export const ENOUGH = 6;
+/** How much of that it will have from one end of the room; and how much there is to be had while it is on its knees. */
+export const SHARE = 3;
+export const SPOILS = 2;
+/** How many times running it will be bounced on; and how far round you it closes when it won't. */
+export const SEAT = 2;
+export const CLOSES = 132;
 /** How far off it lands from anybody. */
 export const CLEAR = 290;
 /** And how much while it is you. */
 export const PASS = 4;
 /** Up here is out of the way, but not for longer than this. */
-export const HIGH = { y: 450, s: 1.7 } as const;
+export const HIGH = { y: 450, s: 2.6 } as const;
 
 /** The same place, or the same shape, on the other side of the page. */
 export const flip = (x: number): number => SIZE - x;

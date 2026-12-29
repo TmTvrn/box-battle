@@ -14,6 +14,29 @@ window.makeHand = (skill = 1) => {
   const OFF = { 0.25: 44, 0.5: 30, 1: 18, 2: 8 }[skill] ?? 18;
   const seen = [];
   let [swing, jump, dash, aim, seat, tried] = [0, 0, 0, 0, 0, 0];
+  /** What it saw of the red a tick ago; and ticks left of getting over something, the second half of which is the second jump. */
+  let before = [];
+  let vault = 0;
+
+  /**
+   * Something is coming along the floor. In how many seconds is it here, as far as it can tell, and how far up does it go? The hand is
+   * looking at how things were, so it allows for that; one that hasn't the hang of it doesn't quite.
+   */
+  const coming = (all, p) => {
+    let soon = null;
+    if (before.length === all.length)
+      all.forEach((q, i) => {
+        const v = (q.x - before[i].x) * 60;
+        const [lo, hi] = [Math.min(q.x, q.x2 ?? q.x) - q.r, Math.max(q.x, q.x2 ?? q.x) + q.r];
+        const low = Math.max(q.y, q.y2 ?? q.y) + q.r;
+        const gap = v > 0 ? p.x - 20 - hi : lo - p.x - 20;
+        if (Math.abs(v) < 150 || gap < -20 || low < p.y - 30) return;
+        const s = gap / Math.abs(v) - (LATE / 60) * Math.min(1, 0.4 + skill * 0.6);
+        if (!soon || s < soon.s) soon = { s, top: Math.min(q.y, q.y2 ?? q.y) - q.r };
+      });
+    before = all.map((q) => ({ ...q }));
+    return soon;
+  };
 
   /** How far inside one of these somebody here would be; less than nothing is that far outside. */
   const into = (s, x, y) => {
@@ -98,6 +121,13 @@ window.makeHand = (skill = 1) => {
     swing--;
     jump--;
     dash--;
+    const next = coming(now.edges[mine], p);
+    if (next && next.s < 0.36 && p.ground && vault <= 0) vault = next.top < 745 ? 30 : 15;
+    if (vault > 0) {
+      // Up; let go; and up again.
+      const press = vault-- !== 15;
+      return press ? ["jump"] : [];
+    }
     const here = danger(p.x + p.vx * 0.08, p.y, page.side);
     const there = danger(p.x, p.y, mine ? "front" : "back");
     const [body] = now.body[mine];
@@ -153,7 +183,7 @@ window.makeHand = (skill = 1) => {
       const same = Math.abs(p.vx) > 40 ? p.vx < 0 : p.x > 500;
       held.push(left < right || (left === right && same) ? "left" : "right");
       // No way out along the floor. If it isn't here yet, then not yet.
-      if (left > 0 && right > 0 && jump <= 0 && (!due || due > 0.7 || skill < 1)) jump = 16;
+      if (left > 0 && right > 0 && jump <= 0 && (!due || skill < 0.5)) jump = 16;
     } else if (reach) {
       if (swing === -1 || Math.random() < 0.02) aim = (Math.random() + Math.random() - 1) * OFF;
       // Somebody who is steel in front has to be got round behind, and then it is the near end of the soft of them that is wanted.
