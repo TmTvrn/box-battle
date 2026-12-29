@@ -20,31 +20,45 @@ import type { Torn } from "@/game/inside/things/torn";
 import { BLOOD, BONE, INK, RED, css, mix, type Theme } from "@/game/palette";
 import { front } from "@/art/world/facing";
 import { slab } from "@/game/world/ground";
-import { card, sheetTone } from "../card";
+import { DRY, card, drawTop, ghost, shadow, sheetTone, topsOf } from "../card";
 import { cutline } from "../cutline";
+import { kept } from "../kept";
+import { moving } from "../laid";
+import { inWindow } from "../pieces";
 import { draws, type Look } from "./draws";
 
 /** What moves in the caves: card, a saw, and somebody eating both. */
 
-/** The same as the rest of the card in the room, wherever it is just now, and behind all of that. */
-function sheets(ctx: Ctx, th: Theme, leaves: readonly Leaf[], side: Look["side"]): void {
-  const [xs, x1, ys, y1] = [
-    Math.min(...leaves.map((s) => s.x)),
-    Math.max(...leaves.map((s) => s.x + s.w)),
-    Math.min(...leaves.map((s) => s.y)),
-    Math.max(...leaves.map((s) => s.y + s.h)),
-  ];
-  const v = { x0: xs - 50, y0: ys - 50, x1: x1 + 50, y1: y1 + 50 };
-  card(
-    ctx,
-    th,
-    leaves.map((s) => ({ ...s, bare: undefined })),
-    side,
-    v
-  );
+/** Each of these as if it was the room's own: the same one from frame to frame, so that there can be a picture of it. */
+const copies = new WeakMap<Leaf, Leaf>();
+function copyOf(s: Leaf, y = s.y): Leaf {
+  let c = copies.get(s);
+  if (!c) copies.set(s, (c = { ...s }));
+  Object.assign(c, s);
+  c.y = y;
+  c.bare = undefined;
+  return c;
 }
 
-draws<Parade>("parade", (p, { ctx, th, side }) => sheets(ctx, th, p.leaves, side));
+/** The same as the rest of the card in the room, wherever it is just now, and behind all of that. */
+function sheets(ctx: Ctx, th: Theme, leaves: readonly Leaf[], side: Look["side"]): void {
+  const shown = leaves.filter((s) => inWindow(ctx, s.x - 20, s.y - 20, s.x + s.w + 20, s.y + s.h + 40));
+  const here = shown.filter((s) => on(s.side, side));
+  for (const s of shown) if (!on(s.side, side)) ghost(ctx, th, s);
+  for (const s of here) shadow(ctx, th, s);
+  for (const s of here) moving(ctx, th, s, side, DRY);
+  for (const s of here) if (s.solid) for (const t of topsOf(th, s, here, side)) drawTop(ctx, th, t, DRY);
+}
+
+/** One of them that is being turned over. */
+function turnedOver(ctx: Ctx, th: Theme, s: Leaf, side: Look["side"]): void {
+  card(ctx, th, [{ ...s, bare: undefined }], side, { x0: s.x - 50, y0: s.y - 50, x1: s.x + s.w + 50, y1: s.y + s.h + 50 });
+}
+
+draws<Parade>("parade", (p, { ctx, th, side }) => {
+  const all = p.leaves.map((s) => copyOf(s));
+  sheets(ctx, th, all, side);
+});
 
 /** On a pin through the middle of it. As it goes over it is only its own edge, and for a moment before that it can't keep still. */
 draws<Flap>("flap", (f, { ctx, th, time, side }) => {
@@ -69,7 +83,11 @@ draws<Flap>("flap", (f, { ctx, th, time, side }) => {
   if (near > 0) ctx.rotate(Math.sin(time * 46) * (wall ? 0.012 : 0.022) * near);
   ctx.scale(wall ? Math.max(0.16, turn) : 1, wall ? 1 : 0.35 + 0.65 * turn);
   ctx.translate(-cx, -cy - (wall ? 0 : (1 - turn) * 6));
-  sheets(ctx, th, [{ ...leaf, side: from }], side);
+  if (turn === 1 && near <= 0) {
+    const it = copyOf(leaf);
+    it.side = from;
+    sheets(ctx, th, [it], side);
+  } else turnedOver(ctx, th, { ...leaf, side: from }, side);
   ctx.restore();
   for (const [x, y] of pins) {
     disc(ctx, x + 2, y + 4, 6);
@@ -183,7 +201,7 @@ draws<Ripsaw>("ripsaw", (r, { ctx, th, alpha, here, side }) => {
   sheets(
     ctx,
     th,
-    r.leaves.map((s, i) => ({ ...s, y: r.at[i] })),
+    r.leaves.map((s, i) => copyOf(s, r.at[i])),
     side
   );
   // The slot that it runs in.
@@ -259,8 +277,12 @@ draws<Daylight>("daylight", ({ x, y, way, high }, { ctx, th, side }) => {
 });
 
 /** Nobody could get through it. But there is something to get through to. */
-draws<Torn>("torn", ({ at: { x, y, w, h } }, { ctx, th, here }) => {
+draws<Torn>("torn", (it, { ctx, th, here, side }) => {
   if (!here) return;
+  const { x, y, w, h } = it.at;
+  kept(ctx, th, it, side, { x0: x - 12, y0: y - 12, x1: x + w + 130, y1: y + h + 40 }, (q) => tearOff(q, th, it));
+});
+function tearOff(ctx: Ctx, th: Theme, { at: { x, y, w, h } }: Torn): void {
   // The same as every other wall that is only on one side, everywhere after this.
   const own = sheetTone(th, "front");
   ctx.beginPath();
@@ -300,7 +322,7 @@ draws<Torn>("torn", ({ at: { x, y, w, h } }, { ctx, th, here }) => {
   ctx.restore();
   ctx.fillStyle = css(mix(th.haze, BONE, 0.7), 0.8);
   ctx.fillRect(x + 6, y + h - 3, w - 6, 3);
-});
+}
 
 /** All the way round, as something tears: in long slow bites, and none of the corners. `out` is how far beyond the hole. */
 export function tear({ x, y, w, h }: Pick<Hollow, "x" | "y" | "w" | "h">, out: number, rag: number, seed: number): Path2D {
@@ -325,6 +347,12 @@ const torn = new WeakMap<Hollow, { hole: Path2D; bare: Path2D; edge: Path2D; all
 
 /** What you see of a hole is the edge of it: ribs, where the top sheet came away, and then the pale torn edge of that. */
 draws<Hollow>("hollow", (it, { ctx, th, side }) => {
+  const { x, y, w, h } = it;
+  kept(ctx, th, it, side, { x0: x - FRAYED, y0: y - FRAYED, x1: x + w + FRAYED, y1: y + h + FRAYED }, (q) => edges(q, th, it, side));
+});
+/** How far out the farthest of that could be. */
+const FRAYED = 50;
+function edges(ctx: Ctx, th: Theme, it: Hollow, side: Look["side"]): void {
   let cuts = torn.get(it);
   if (!cuts) {
     const seed = (it.x * 0.013 + it.y * 0.007) % 50;
@@ -375,4 +403,4 @@ draws<Hollow>("hollow", (it, { ctx, th, side }) => {
   ctx.stroke(cuts.hole);
   ctx.restore();
   ctx.restore();
-});
+}

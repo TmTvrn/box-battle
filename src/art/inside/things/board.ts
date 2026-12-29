@@ -1,5 +1,5 @@
 import { cut } from "@/art/paper/edges";
-import { ink } from "@/art/paper/ink";
+import { ink, inkPattern } from "@/art/paper/ink";
 import { disc, type Ctx, type Pt } from "@/art/paper/pen";
 import { TAU } from "@/engine/math";
 import { wander } from "@/engine/noise";
@@ -13,7 +13,10 @@ import { draws } from "./draws";
 /** What goes round on the board, and the line that it goes round on. */
 
 /** White pencil, over it twice and not quite in the same place. */
-function pencil(ctx: Ctx, th: Theme, alpha: number, wide: number, trace: () => void): void {
+function pencil(ctx: Ctx, th: Theme, alpha: number, wide: number, trace: Path2D | ((p: Path2D) => void)): void {
+  let line: Path2D;
+  if (trace instanceof Path2D) line = trace;
+  else trace((line = new Path2D()));
   ctx.lineCap = "round";
   for (const [d, a] of [
     [0, 1],
@@ -21,11 +24,9 @@ function pencil(ctx: Ctx, th: Theme, alpha: number, wide: number, trace: () => v
   ]) {
     ctx.save();
     ctx.translate(d, d * 0.7);
-    ctx.beginPath();
-    trace();
     ctx.strokeStyle = css(mix(th.text, BONE, 0.4), alpha * a);
     ctx.lineWidth = wide;
-    ctx.stroke();
+    ctx.stroke(line);
     ctx.restore();
   }
 }
@@ -33,11 +34,11 @@ function pencil(ctx: Ctx, th: Theme, alpha: number, wide: number, trace: () => v
 /** A circle, by hand, with a good pair of compasses. */
 export function drawn(ctx: Ctx, th: Theme, x: number, y: number, r: number, alpha: number, wide = 2.4, a0 = 0, a1 = TAU): void {
   const n = Math.max(8, Math.round((Math.abs(a1 - a0) * r) / 16));
-  pencil(ctx, th, alpha, wide, () => {
+  pencil(ctx, th, alpha, wide, (line) => {
     for (let i = 0; i <= n; i++) {
       const a = a0 + ((a1 - a0) * i) / n;
       const q = r + wander(x * 0.01 + Math.cos(a) * 3 + Math.sin(a) * 2) * 1.1;
-      ctx.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q);
+      line.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q);
     }
   });
 }
@@ -55,23 +56,57 @@ const ruler = (from: number, to: number, w: number): Pt[] => [
   [from, w / 2],
 ];
 
+/** The same as `ink`, for something that has been cut already. */
+function inkPath(ctx: Ctx, shape: Path2D, color: RGB, wear: number): void {
+  ctx.fillStyle = css(color);
+  ctx.fill(shape);
+  const a = ctx.globalAlpha;
+  ctx.globalAlpha = a * wear;
+  ctx.fillStyle = inkPattern(ctx, "worn");
+  ctx.fill(shape);
+  ctx.globalAlpha = a;
+}
+
+/** What an arm is cut to, which stays the same however far round it has got. */
+interface Cuts {
+  /** Each length of card in it, by a number, and how it is marked off. */
+  strips: Map<number, { shape: Path2D; marks: Path2D }>;
+  hoop: Path2D[];
+  /** Where the end of it is going to go, when all of that has been drawn. */
+  way?: Path2D;
+}
+const cuts = new WeakMap<Arm, Cuts>();
+function cutsOf(m: Arm): Cuts {
+  let it = cuts.get(m);
+  if (!it) cuts.set(m, (it = { strips: new Map(), hoop: [] }));
+  return it;
+}
+
+function stripOf(from: number, to: number, w: number, seed: number): { shape: Path2D; marks: Path2D } {
+  const [shape, marks] = [new Path2D(), new Path2D()];
+  cut(shape, ruler(from, to, w), 1.4, seed, 34);
+  const n = Math.floor((to - from - HOLES) / HOLES);
+  for (let i = 0; i <= n; i++) {
+    const x = from + HOLES * (i + 0.75) + wander(seed + i * 2.3) * 1.6;
+    shape.moveTo(x + w * 0.24, 0);
+    shape.arc(x, wander(seed * 3 + i) * 0.8, w * 0.24, 0, TAU, true);
+  }
+  // Every so often it has been marked off, down one side.
+  for (let i = 1; from + i * 10 < to - 4; i++) marks.rect(from + i * 10, -w / 2 + 2, 1.6, i % 4 ? 3.4 : 6);
+  return { shape, marks };
+}
+
 /**
  * One arm, from the pin to whatever is on the end of it. It is a dark strip with holes punched all the way along, and it hasn't
  * got a pale edge anywhere: nobody should think that it would hold them.
  */
-function arm(ctx: Ctx, th: Theme, body: RGB, from: number, to: number, w: number, seed: number): void {
-  ctx.beginPath();
-  cut(ctx, ruler(from, to, w), 1.4, seed, 34);
-  const n = Math.floor((to - from - HOLES) / HOLES);
-  for (let i = 0; i <= n; i++) {
-    const x = from + HOLES * (i + 0.75) + wander(seed + i * 2.3) * 1.6;
-    ctx.moveTo(x + w * 0.24, 0);
-    ctx.arc(x, wander(seed * 3 + i) * 0.8, w * 0.24, 0, TAU, true);
-  }
-  ink(ctx, body, 0.5);
-  // Every so often it has been marked off, down one side.
+function arm(ctx: Ctx, m: Arm, th: Theme, body: RGB, from: number, to: number, w: number, seed: number): void {
+  const { strips } = cutsOf(m);
+  let it = strips.get(seed);
+  if (!it) strips.set(seed, (it = stripOf(from, to, w, seed)));
+  inkPath(ctx, it.shape, body, 0.5);
   ctx.fillStyle = css(mix(body, th.text, 0.5), 0.55);
-  for (let i = 1; from + i * 10 < to - 4; i++) ctx.fillRect(from + i * 10, -w / 2 + 2, 1.6, i % 4 ? 3.4 : 6);
+  ctx.fill(it.marks);
 }
 
 /** The head of the pin that it turns on. */
@@ -95,9 +130,9 @@ function path(ctx: Ctx, th: Theme, m: Arm, here: boolean): void {
   // Somebody is still drawing it: how far she has got, and the rest is only where she is going to.
   const { inked } = m;
   const tick = (p: { x: number; y: number }, a: number) =>
-    pencil(ctx, th, alpha, wide, () => {
-      ctx.moveTo(p.x - Math.cos(a) * 11, p.y - Math.sin(a) * 11);
-      ctx.lineTo(p.x + Math.cos(a) * 11, p.y + Math.sin(a) * 11);
+    pencil(ctx, th, alpha, wide, (line) => {
+      line.moveTo(p.x - Math.cos(a) * 11, p.y - Math.sin(a) * 11);
+      line.lineTo(p.x + Math.cos(a) * 11, p.y + Math.sin(a) * 11);
     });
   ctx.save();
   if (!here) ctx.setLineDash([13, 12]);
@@ -106,14 +141,20 @@ function path(ctx: Ctx, th: Theme, m: Arm, here: boolean): void {
     const all = (waits ? waits / lap : 1) * TAU;
     if (inked < 1) drawn(ctx, th, x, y, r, alpha * 0.36, wide * 0.7, a0, a0 + all);
     if (inked) drawn(ctx, th, x, y, r, alpha, wide, a0, a0 + all * inked);
-  } else
-    for (const [k, a] of inked < 1 ? ([[1, 0.4], [inked, 1]] as const) : ([[1, 1]] as const)) // prettier-ignore
-      pencil(ctx, th, alpha * a, wide, () => {
-        for (let i = 0; i <= 260 * k; i++) {
-          const p = m.tip((round * i) / 260);
-          ctx.lineTo(p.x, p.y);
-        }
-      });
+  } else {
+    const as = (k: number) => (line: Path2D) => {
+      for (let i = 0; i <= 260 * k; i++) {
+        const p = m.tip((round * i) / 260);
+        line.lineTo(p.x, p.y);
+      }
+    };
+    const its = cutsOf(m);
+    if (!its.way) as(1)((its.way = new Path2D()));
+    if (inked < 1) {
+      pencil(ctx, th, alpha * 0.4, wide, its.way);
+      pencil(ctx, th, alpha, wide, as(inked));
+    } else pencil(ctx, th, alpha, wide, its.way);
+  }
   ctx.restore();
   if (waits) for (const t of [0, waits]) tick(m.tip(t), on ? 0 : Math.atan2(m.tip(t).y - y, m.tip(t).x - x));
   else {
@@ -153,13 +194,13 @@ draws<Arm>("arm", (m, { ctx, th, here }) => {
   }
   if (carrier !== undefined && plan.on) {
     const long = plan.on.r;
-    turned(plan.x, plan.y, carrier, () => arm(ctx, th, mix(body, th.wall, 0.3), -OVER, long + OVER, 26, 3));
+    turned(plan.x, plan.y, carrier, () => arm(ctx, m, th, mix(body, th.wall, 0.3), -OVER, long + OVER, 26, 3));
     turned(plan.x, plan.y, 0, () => pin(ctx, th, 13, body));
   }
   ctx.fillStyle = "rgb(0 0 0 / 0.2)";
   each((from, to) => ctx.fillRect(from, -w / 2, to - from, w), 8, 13);
   if (wheel) hoop(ctx, th, m, body);
-  each((from, to, i) => arm(ctx, th, body, from, to, w, 5 + i * 3));
+  each((from, to, i) => arm(ctx, m, th, body, from, to, w, 5 + i * 3));
   turned(cx, cy, m.a, () => pin(ctx, th, wheel ? 24 : 15, body));
 });
 
@@ -171,7 +212,8 @@ function hoop(ctx: Ctx, th: Theme, m: Arm, body: RGB): void {
   const r = m.plan.r * 0.62;
   const lengths = 3;
   const each = TAU / lengths;
-  const strip = (i: number) => {
+  const strip = (i: number): Path2D => {
+    const it = new Path2D();
     const [a0, a1] = [i * each - 0.05, (i + 1) * each + 0.05];
     const n = Math.round((each * r) / 24);
     const out = (q: number, k: number, seed: number) => {
@@ -179,12 +221,12 @@ function hoop(ctx: Ctx, th: Theme, m: Arm, body: RGB): void {
       // Here and there a bite has gone out of it.
       const bit = Math.max(0, wander(k * 1.7 + seed + i * 11) - 0.74) * 26;
       const d = q + wander(k * 0.8 + seed + i * 7) * 1.5 - (q > 0 ? bit : -bit);
-      ctx.lineTo(Math.cos(a) * (r + d), Math.sin(a) * (r + d));
+      it.lineTo(Math.cos(a) * (r + d), Math.sin(a) * (r + d));
     };
-    ctx.beginPath();
     for (let k = 0; k <= n; k++) out(HOOP, k, 3);
     for (let k = n; k >= 0; k--) out(-HOOP, k, 60);
-    ctx.closePath();
+    it.closePath();
+    return it;
   };
   ctx.save();
   ctx.translate(m.cx + 8, m.cy + 13);
@@ -198,10 +240,8 @@ function hoop(ctx: Ctx, th: Theme, m: Arm, body: RGB): void {
   ctx.save();
   ctx.translate(m.cx, m.cy);
   ctx.rotate(m.a);
-  for (let i = 0; i < lengths; i++) {
-    strip(i);
-    ink(ctx, mix(body, th.wall, 0.16 + i * 0.13), 0.5);
-  }
+  const kept = cutsOf(m).hoop;
+  for (let i = 0; i < lengths; i++) inkPath(ctx, (kept[i] ??= strip(i)), mix(body, th.wall, 0.16 + i * 0.13), 0.5);
   for (let i = 0; i < lengths; i++)
     for (const d of [-0.025, 0.03]) {
       const a = i * each + d * (200 / r + 0.5);
@@ -266,13 +306,13 @@ draws<Ring>("ring", (o, { ctx, th, here }) => {
   // Leant on, and then gone round again to be sure.
   for (const q of band ? [r0, r1] : [r]) drawn(ctx, th, x, y, q, 0.9 * faint, here ? 4.6 : 2.2, from, head);
   if (band && here)
-    pencil(ctx, th, 0.4 * faint, 3, () => {
+    pencil(ctx, th, 0.4 * faint, 3, (line) => {
       const n = Math.floor(Math.abs(head - from) / 0.075);
       for (let i = 1; i < n; i++) {
         const a = from + Math.sign(head - from) * i * 0.075;
         const [q0, q1] = [r0 + 12 + wander(i * 3.1) * 16, r1 - 14 + wander(i * 2.3) * 18];
-        ctx.moveTo(x + Math.cos(a - 0.04) * q0, y + Math.sin(a - 0.04) * q0);
-        ctx.lineTo(x + Math.cos(a + 0.04) * q1, y + Math.sin(a + 0.04) * q1);
+        line.moveTo(x + Math.cos(a - 0.04) * q0, y + Math.sin(a - 0.04) * q0);
+        line.lineTo(x + Math.cos(a + 0.04) * q1, y + Math.sin(a + 0.04) * q1);
       }
     });
   if (here) for (const s of o.leaves) tab(ctx, th, o, s.x + s.w / 2, s.y + s.dip, s.w, faint);

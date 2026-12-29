@@ -2,6 +2,7 @@ import { STEEL } from "@/art/inside/bosses/materials";
 import { blob, box, cut } from "@/art/paper/edges";
 import { ink, inkOver } from "@/art/paper/ink";
 import { disc, type Ctx, type Pt } from "@/art/paper/pen";
+import { still } from "@/art/world/still";
 import { TAU, clamp, lerp } from "@/engine/math";
 import { hash, wander } from "@/engine/noise";
 import type { Spot } from "@/game/inside/room";
@@ -12,6 +13,7 @@ import { PIN, SLING, type Hung } from "@/game/inside/things/hung";
 import type { Lift } from "@/game/inside/things/lift";
 import { BLOOD, BONE, INK, RED, css, mix, type RGB, type Theme } from "@/game/palette";
 import { cutline } from "../cutline";
+import { whose } from "../whose";
 import { draws } from "./draws";
 
 /**
@@ -406,7 +408,8 @@ draws<Hung>("hung", (h, { ctx, th, time, alpha, side }) => {
       const end = { x, y: y + 4 };
       thread(ctx, th, h.stage === 1 || h.stage === 2 ? [end, { x: (x + mid) / 2, y: y + 1 }] : [end, { x: mid, y: top }], near, time);
     }
-    strip(ctx, th, plan.x, y + h.leaf.dip, plan.w, h.h);
+    const at = y + h.leaf.dip;
+    still(ctx, th, whose(h, side), plan.x - 6, at - 4, plan.w + 14, h.h + 32, 0, (q) => strip(q, th, plan.x, at, plan.w, h.h));
     return;
   }
   if (!on(h.side, side)) {
@@ -432,8 +435,13 @@ draws<Hung>("hung", (h, { ctx, th, time, alpha, side }) => {
   const seed = (plan.x * 0.013 + plan.w) % 17;
   if (plan.as === "reel") {
     const wound = [mix(th.tint, BONE, 0.3), mix(th.slab, th.text, 0.6), mix(th.tint, th.wall, 0.45)][Math.floor(seed) % 3];
-    reel(ctx, th, x, y, plan.w, h.h, wound, seed);
-  } else cushion(ctx, th, x, y, plan.w, h.h, h.stage === 2 ? 0 : 1, h.dread(h.clock));
+    still(ctx, th, whose(h, side), x - 4, y - 4, plan.w + 8, h.h + 8, 0, (q) => reel(q, th, x, y, plan.w, h.h, wound, seed));
+    return;
+  }
+  const [pins, warn] = [h.stage === 2 ? 0 : 1, h.dread(h.clock)];
+  still(ctx, th, whose(h, side), x - 16, y - 4, plan.w + 32, h.h + PIN + 8, pins * 2 + warn, (q) =>
+    cushion(q, th, x, y, plan.w, h.h, pins, warn)
+  );
 });
 
 /** A lead weight in the shape of a thimble, dimples and all. It ought to be able to lift you. */
@@ -500,7 +508,10 @@ draws<Lift>("lift", (l, { ctx, th, time, alpha, side }) => {
     );
   disc(ctx, mid, ring, 9);
   ink(ctx, mix(th.tint, th.wall, 0.2), 0.4);
-  if (on(w.side ?? "both", side)) thimble(ctx, w.x + shiver, w.y + s, w.w, w.h);
+  if (on(w.side ?? "both", side)) {
+    const [x, y] = [w.x + shiver, w.y + s];
+    still(ctx, th, whose(l, side), x - 5, y - 4, w.w + 10, w.h + 8, 0, (q) => thimble(q, x, y, w.w, w.h));
+  }
   if (l.whole) thread(ctx, th, held, near, time);
   else slack(ctx, held, l.cutX, l.cutY, l.since, near);
   // Whatever it goes round on the way.

@@ -2,27 +2,26 @@ import { player, slash } from "@/art/characters/player";
 import { scraps } from "@/art/overlay/scraps";
 import { blob } from "@/art/paper/edges";
 import { inkOver } from "@/art/paper/ink";
-import type { Ctx } from "@/art/paper/pen";
-import { row } from "@/art/world/thorns";
+import { newCanvas, type Ctx } from "@/art/paper/pen";
 import { effects, rings, streaks } from "@/art/world/effects";
 import { seen, type View } from "@/art/world/view";
 import { lerp } from "@/engine/math";
 import type { Game } from "@/game/game";
-import type { Spines } from "@/game/inside/room";
 import { on, other, type Side } from "@/game/inside/side";
 import type { Thing } from "@/game/inside/things/thing";
-import { BONE, INK, RED, css, mix, type Theme } from "@/game/palette";
+import { BONE, INK, css, mix, type Theme } from "@/game/palette";
 import { seenFrom } from "@/art/scenery/places";
 import { BRAD, SIZE, THROUGH } from "@/game/tuning";
-import { THORN } from "@/game/world/thorns";
 import { boss } from "./bosses/cast";
 import { brad, bradOutline } from "./brad";
-import { card } from "./card";
-import { cutline } from "./cutline";
+import { DRY } from "./card";
+import { lay, layAhead, layOut } from "./laid";
 import { marks } from "./marks";
 import { omenEdges, omens } from "./omens";
-import { deepen } from "./depth";
+import { piecesFrom } from "./pieces";
+import { spines, spinesAhead } from "./spines";
 import { drawThing } from "./things/index";
+import { turned, type Turning } from "./turning";
 
 /**
  * Everything in a room, inside the box, from the page forward. Going through turns the picture over from where you are,
@@ -33,9 +32,12 @@ export function stage(ctx: Ctx, g: Game, v: View, alpha: number): void {
   const { theme } = g.backdrop;
   const { r, far } = ripple(g, v.x0, v.y0);
   const now = seenFrom(theme, page.side);
-  if (r >= far) side(ctx, g, v, alpha, page.side);
+  piecesFrom(ctx);
+  layOut(g.inside.room, page.leaves);
+  if (r >= far) side(ctx, g, v, alpha, page.side, null);
   else {
-    side(ctx, g, v, alpha, other(page.side));
+    const turning = { x: page.x, y: page.y, r: r + 6 };
+    side(ctx, g, v, alpha, other(page.side), { ...turning, within: false });
     ctx.save();
     ctx.beginPath();
     blob(ctx, page.x, page.y, r + 6, 12, 5);
@@ -43,7 +45,7 @@ export function stage(ctx: Ctx, g: Game, v: View, alpha: number): void {
     ctx.fillStyle = css(now.field);
     ctx.fillRect(v.x0 - 40, v.y0 - 40, SIZE + 80, SIZE + 80);
     behindIt(ctx, g);
-    side(ctx, g, v, alpha, page.side);
+    side(ctx, g, v, alpha, page.side, { ...turning, within: true });
     ctx.restore();
     lifted(ctx, now, page.x, page.y, r, r / far);
   }
@@ -51,6 +53,25 @@ export function stage(ctx: Ctx, g: Game, v: View, alpha: number): void {
   g.backdrop.theme = now;
   people(ctx, g, alpha);
   g.backdrop.theme = theme;
+  ahead(g, v);
+}
+
+/** How far out of the window it is worth having things ready: you can be there in half a second. */
+const SOON = 260;
+/** What you could be looking at next: the other side of the page, since you may go through it at any moment; and then what is just out of the window. */
+function ahead(g: Game, v: View): void {
+  const { page } = g.inside;
+  const wide: View = { x0: v.x0 - SOON, y0: v.y0 - SOON, x1: v.x1 + SOON, y1: v.y1 + SOON };
+  const [here, there] = [page.side, other(page.side)];
+  for (const [s, w] of [
+    [there, v],
+    [here, wide],
+    [there, wide],
+  ] as const) {
+    const th = seenFrom(g.backdrop.theme, s);
+    layAhead(s, th, w);
+    spinesAhead(th, page.spines, s, w);
+  }
 }
 
 /** How far the turning over has got, and how far it has to go to be over all of a window that begins here. */
@@ -104,35 +125,45 @@ function lifted(ctx: Ctx, th: Theme, x: number, y: number, r: number, u: number)
 let behindIt: (ctx: Ctx, g: Game) => void = () => {};
 export const backWith = (paint: typeof behindIt): void => void (behindIt = paint);
 
-/** The room, as it is on one side of the page. */
-function side(ctx: Ctx, g: Game, v: View, alpha: number, s: Side): void {
+/** Round the back it is another sheet, in the other ink, and rougher: both of those at once, because it is as large as the window. */
+const backs = new WeakMap<Theme, CanvasPattern>();
+function backing(ctx: Ctx, th: Theme): CanvasPattern {
+  let it = backs.get(th);
+  if (!it) {
+    const [c, q] = newCanvas(256, 256);
+    q.rect(0, 0, 256, 256);
+    q.fillStyle = css(mix(th.wall, th.tint, 0.36), 0.5);
+    q.fill();
+    inkOver(q, "drag", 0.16);
+    backs.set(th, (it = ctx.createPattern(c, "repeat")!));
+  }
+  return it;
+}
+
+/** The room, as it is on one side of the page; or as much of that as there is to see while it is turning over. */
+function side(ctx: Ctx, g: Game, v: View, alpha: number, s: Side, turning: Turning | null): void {
   const { page, boss: b } = g.inside;
   const { theme } = g.backdrop;
   const th = seenFrom(theme, s);
   if (s === "back" && th === theme) {
-    // Round the back it is another sheet, in the other ink, and rougher.
-    ctx.fillStyle = css(mix(th.wall, th.tint, 0.36), 0.5);
-    ctx.beginPath();
-    ctx.rect(v.x0 - 40, v.y0 - 40, SIZE + 80, SIZE + 80);
-    ctx.fill();
-    inkOver(ctx, "drag", 0.16);
+    ctx.fillStyle = backing(ctx, th);
+    ctx.fillRect(v.x0 - 40, v.y0 - 40, SIZE + 80, SIZE + 80);
   }
   if (b) omens(ctx, th, b.omens, s);
+  const shown = page.things.filter((t) => {
+    const { x0, y0, x1, y1 } = t.bounds();
+    return seen(v, x0, y0, x1 - x0, y1 - y0) && !turned(turning, x0, y0, x1 - x0, y1 - y0);
+  });
   const things = (behind: Thing["behind"]) => {
-    for (const t of page.things) {
-      const { x0, y0, x1, y1 } = t.bounds();
-      if (t.behind !== behind || !seen(v, x0, y0, x1 - x0, y1 - y0)) continue;
-      drawThing(t, { ctx, th, time: g.time, alpha, here: on(t.side, s), side: s });
-    }
+    for (const t of shown) if (t.behind === behind) drawThing(t, { ctx, th, time: g.time, alpha, here: on(t.side, s), side: s });
   };
   things("far");
-  for (const t of page.spines) spines(ctx, th, t, s, v);
+  spines(ctx, th, page.spines, s, v, turning);
   things(true);
-  card(ctx, th, page.leaves, s, v, (x) => page.wet(x, s));
-  if (g.inside.room) deepen(ctx, th, g.inside.room, v);
+  lay(ctx, th, page.leaves, s, v, page.things.some((t) => t.skin) ? (x) => page.wet(x, s) : DRY, turning);
   things(undefined);
   for (const q of page.brads) {
-    if (!seen(v, q.x - 40, q.y - 40, 80, 80)) continue;
+    if (!seen(v, q.x - 40, q.y - 40, 80, 80) || turned(turning, q.x - 40, q.y - 40, 80, 80)) continue;
     if (on(q.side, s))
       brad(ctx, { x: q.x + q.dx, y: q.y + q.dy, spin: q.a, struck: q.struck, spent: q.rest / BRAD.rest, back: s === "back" }, th);
     else bradOutline(ctx, q.x, q.y, th);
@@ -141,38 +172,6 @@ function side(ctx: Ctx, g: Game, v: View, alpha: number, s: Side): void {
   if (b) omenEdges(ctx, b.omens, s);
   if (b) omens(ctx, th, b.omens, s, true);
   if (s === page.side) marks(ctx, th, page.marks);
-}
-
-const TURN = { u: 0, r: Math.PI / 2, d: Math.PI, l: -Math.PI / 2 } as const;
-
-function spines(ctx: Ctx, th: Theme, t: Spines, s: Side, v: View): void {
-  if (!seen(v, t.x - 10, t.y - 10, t.w + 20, t.h + 20)) return;
-  const long = t.way === "u" || t.way === "d" ? t.w : t.h;
-  ctx.save();
-  // Rooted in the face behind them.
-  if (t.way === "u") ctx.translate(t.x, t.y + t.h);
-  else if (t.way === "d") ctx.translate(t.x + t.w, t.y);
-  else if (t.way === "r") ctx.translate(t.x, t.y);
-  else ctx.translate(t.x + t.w, t.y + t.h);
-  ctx.rotate(TURN[t.way]);
-  if (on(t.side, s)) row(ctx, th, long, THORN + 4, t.w + t.h);
-  else {
-    const n = Math.max(2, Math.round(long / 23));
-    cutline(
-      ctx,
-      () => {
-        ctx.moveTo(0, 0);
-        for (let i = 0; i < n; i++) {
-          ctx.lineTo(((i + 0.5) * long) / n, -THORN);
-          ctx.lineTo(((i + 1) * long) / n, 0);
-        }
-      },
-      th,
-      RED,
-      0.6
-    );
-  }
-  ctx.restore();
 }
 
 /** You, and everything that flies about. */

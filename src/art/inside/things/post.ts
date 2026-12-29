@@ -1,6 +1,7 @@
 import { box, cut } from "@/art/paper/edges";
 import { ink, inkOver } from "@/art/paper/ink";
 import { disc, type Ctx, type Pt } from "@/art/paper/pen";
+import { still } from "@/art/world/still";
 import { TAU, lerp } from "@/engine/math";
 import { hash, wander } from "@/engine/noise";
 import type { Belt } from "@/game/inside/things/belt";
@@ -16,6 +17,7 @@ import { CELL } from "@/game/tuning";
 import { cutline } from "../cutline";
 import { omens } from "../omens";
 import { sheetTone } from "../card";
+import { whose } from "../whose";
 import { draws } from "./draws";
 
 /** What there is in the post room: belts, parcels, presses, and what presses leave behind them. */
@@ -242,7 +244,8 @@ draws<Parcels>("parcels", (all, { ctx, th, here }) => {
         ctx.fill();
       }
     }
-    if (here) parcel(ctx, p, w, h, th);
+    if (here && !p.broken) still(ctx, th, p, p.x - 4, p.y - 4, w + 16, h + 20, p.n, (q) => parcel(q, p, w, h, th));
+    else if (here) parcel(ctx, p, w, h, th);
     else if (!p.broken) {
       ctx.fillStyle = css(sheetTone(th, side), 0.16);
       ctx.fillRect(p.x, p.y, w, h);
@@ -395,6 +398,15 @@ export function printed(ctx: Ctx, th: Theme, p: Print, here: boolean, time: numb
   ctx.restore();
 }
 
+/** The same; and once it has dried it stays as it is until it is peeled off. */
+function drying(ctx: Ctx, th: Theme, p: Print, here: boolean, time: number): void {
+  if (!here || p.wet > 0 || p.peeled || p.covered) printed(ctx, th, p, here, time);
+  else {
+    const like = p.n + Math.max(0, 1 - p.dry * 3) * 0.5;
+    still(ctx, th, p, p.x - p.w / 2 - 4, p.y + p.leaf.dip - 4, p.w + 14, PRINT_H + 18, like, (q) => printed(q, th, p, true, time));
+  }
+}
+
 draws<Prints>("prints", (all, { ctx, th, time, side }) => {
   // What is on its way out from under him, over him, because he is sitting on it; and what is coming through, exactly as large as it will be.
   for (const m of all.all) {
@@ -403,7 +415,7 @@ draws<Prints>("prints", (all, { ctx, th, time, side }) => {
     if (out) omens(ctx, th, [{ side: m.side, t: out, shape }], side);
     if (through) omens(ctx, th, [{ side: other(m.side), t: through, shape }], side);
   }
-  for (const m of all.all) printed(ctx, th, m, m.side === side, time);
+  for (const m of all.all) drying(ctx, th, m, m.side === side, time);
 });
 
 /** Ink, everywhere: a row of points as deep as it was shown to be. */
@@ -519,18 +531,18 @@ function pleats(ctx: Ctx, x: number, y: number, h: number, w: number, color: RGB
   }
 }
 
-draws<Stamper>("stamper", (p, { ctx, th, alpha, here, time }) => {
+draws<Stamper>("stamper", (p, { ctx, th, alpha, here, time, side }) => {
   const { x, w, to, top, roof } = p.plan;
   const y = lerp(p.py, p.y, alpha);
   if (p.warned)
     omens(ctx, th, [{ side: here ? "both" : "front", t: p.warned, shape: { kind: "box", x: x - w / 2, y: top, w, h: to - top } }], "back");
-  if (p.print) printed(ctx, th, p.print, here, time);
+  if (p.print) drying(ctx, th, p.print, here, time);
   const shaft = Math.min(30, w * 0.24);
   const n = Math.round(x * 0.13 + to * 0.7);
   // One corner or the other has been knocked off it.
   const [chipL, chipR] = hash(n) > 0.5 ? [13, 13 + 15 * hash(n + 1)] : [13 + 15 * hash(n + 2), 13];
   // The head of it, about the middle of its bottom edge.
-  const block = () => {
+  const block = (ctx: Ctx) => {
     ctx.moveTo(-w / 2, -RUBBER);
     ctx.lineTo(-w / 2, -HEAD + 14);
     ctx.lineTo(-w / 2 + chipL, -HEAD);
@@ -543,7 +555,7 @@ draws<Stamper>("stamper", (p, { ctx, th, alpha, here, time }) => {
   if (!here) {
     ctx.translate(x, y);
     const wide = p.pleated ? w - 12 : shaft;
-    cutline(ctx, () => (ctx.rect(-wide / 2, roof - y, wide, y - roof - HEAD), block()), th);
+    cutline(ctx, () => (ctx.rect(-wide / 2, roof - y, wide, y - roof - HEAD), block(ctx)), th);
     ctx.restore();
     return;
   }
@@ -571,21 +583,43 @@ draws<Stamper>("stamper", (p, { ctx, th, alpha, here, time }) => {
   cut(ctx, box(x - shaft * 0.95, roof - 2, shaft * 1.9, 14), 0.8, x + 2);
   ink(ctx, BRASS, 0.4);
   const jolt = p.since < 0.12 ? (1 - p.since / 0.12) * 0.1 : 0;
-  ctx.translate(x + (p.warned > 0.4 ? Math.sin(time * 70) * 1.6 * p.warned : 0), y);
-  ctx.scale(1 + jolt, 1 - jolt);
+  const at = x + (p.warned > 0.4 ? Math.sin(time * 70) * 1.6 * p.warned : 0);
+  const paint = (q: Ctx) => {
+    q.save();
+    q.translate(at, y);
+    q.scale(1 + jolt, 1 - jolt);
+    head(q, th, w, n, p.bared, block);
+    q.restore();
+  };
+  if (jolt) paint(ctx);
+  else still(ctx, th, whose(p, side), at - w / 2 - 4, y - HEAD - 4, w + 20, HEAD + 26, p.bared, paint);
+  if (p.warned) {
+    ctx.translate(at, y);
+    ctx.scale(1 + jolt, 1 - jolt);
+    ctx.strokeStyle = css(AMBER, Math.min(1, p.warned * 3));
+    ctx.lineWidth = 3 + 4 * p.warned;
+    ctx.beginPath();
+    block(ctx);
+    ctx.stroke();
+  }
+  ctx.restore();
+});
+
+/** The part that comes down on you, about the middle of its bottom edge. `block` is the outside of it. */
+function head(ctx: Ctx, th: Theme, w: number, n: number, bared: number, block: (ctx: Ctx) => void): void {
   ctx.save();
   ctx.translate(9, 14);
   ctx.beginPath();
-  block();
+  block(ctx);
   ctx.fillStyle = SHADE;
   ctx.fill();
   ctx.restore();
   // The red is only out when it means it. The rest of the time it is a flat piece of old rubber.
   ctx.beginPath();
-  teeth(ctx, w - 12, p.bared);
-  ink(ctx, mix(mix(BLOOD, INK, 0.55), RED, p.bared), 0.3);
+  teeth(ctx, w - 12, bared);
+  ink(ctx, mix(mix(BLOOD, INK, 0.55), RED, bared), 0.3);
   ctx.beginPath();
-  block();
+  block(ctx);
   ink(ctx, mix(WOOD, th.slab, 0.24), 0.5);
   ctx.save();
   ctx.clip();
@@ -609,12 +643,4 @@ draws<Stamper>("stamper", (p, { ctx, th, alpha, here, time }) => {
     ctx.fill();
   }
   ctx.restore();
-  if (p.warned) {
-    ctx.strokeStyle = css(AMBER, Math.min(1, p.warned * 3));
-    ctx.lineWidth = 3 + 4 * p.warned;
-    ctx.beginPath();
-    block();
-    ctx.stroke();
-  }
-  ctx.restore();
-});
+}

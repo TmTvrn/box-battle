@@ -112,13 +112,13 @@ draws<Dawn>("dawn", (d, { ctx, th, time }) => {
   ctx.translate(...at);
   ctx.rotate(turn);
   // Down the walls of the box, a little further out each time.
+  const g = ctx.createRadialGradient(0, 0, 70, 0, 0, 780);
+  g.addColorStop(0, css(light, 0.34 * d.open));
+  g.addColorStop(1, css(light, 0));
+  ctx.fillStyle = g;
   for (let i = 0; i < 7; i++) {
     const a = (i / 7) * TAU + 0.5 + wander(i * 3.1) * 0.3;
     const wide = (0.03 + 0.055 * d.open) * (1 + 0.5 * wander(i * 1.7 + time * 0.12));
-    const g = ctx.createRadialGradient(0, 0, 70, 0, 0, 780);
-    g.addColorStop(0, css(light, 0.34 * d.open));
-    g.addColorStop(1, css(light, 0));
-    ctx.fillStyle = g;
     ctx.beginPath();
     ctx.moveTo(Math.cos(a - wide * 0.6) * 60, Math.sin(a - wide * 0.6) * 60);
     ctx.lineTo(Math.cos(a - wide) * 900, Math.sin(a - wide) * 900);
